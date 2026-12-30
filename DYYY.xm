@@ -8998,7 +8998,8 @@ static CFAbsoluteTime gDYYYProbeShownAt = 0;
 static CGFloat gDYYYProbeReqY = -1;
 static CFTimeInterval gDYYYDetailAnimUntil = 0;
 static CGFloat gDYYYLastLayoutOffsetY = -1;
-static int gDYYYLayoutStableCount = 0;   // 分页动画进行中，期间不许再改偏移
+static int gDYYYLayoutStableCount = 0;
+static int gDYYYLastSnapReason = 0;   // 0=已放行 1=手指按住 2=拖动 3=动画窗 4=非整页值   // 分页动画进行中，期间不许再改偏移
 
 static BOOL DYYYProbeEnabled(void) {
     id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDetailProbe"];
@@ -9042,12 +9043,12 @@ static void DYYYProbeRefresh(UITableView *tv) {
     NSIndexPath *ip = cell ? [tv indexPathForCell:cell] : nil;
     CGFloat tabH = gCurrentTabBarHeight;
     NSMutableString *txt = [NSMutableString string];
-    [txt appendFormat:@"DYYY 3.0.2-11 build\n"];
+    [txt appendFormat:@"DYYY 3.0.2-12 build\n"];
     [txt appendFormat:@"req=%.1f off=%.1f size=%.1f fh=%.1f tab=%.1f\n",
                       gDYYYProbeReqY, tv.contentOffset.y, tv.contentSize.height, tv.frame.size.height, tabH];
-    [txt appendFormat:@"drag=%d dec=%d anim=%d\n",
+    [txt appendFormat:@"drag=%d dec=%d anim=%d why=%d\n",
                       (int)tv.isDragging, (int)tv.isDecelerating,
-                      (int)(CACurrentMediaTime() < gDYYYDetailAnimUntil)];
+                      (int)(CACurrentMediaTime() < gDYYYDetailAnimUntil), gDYYYLastSnapReason];
     [txt appendFormat:@"row=%ld cellY=%.1f cellH=%.1f n=%lu\n",
                       (long)(ip ? ip.row : -1),
                       cell ? cell.frame.origin.y : -1,
@@ -9095,10 +9096,20 @@ static void DYYYProbeRefresh(UITableView *tv) {
     // 分页动画期间 UIKit 会逐帧回调这个入口，此时再按"单页"改写，会把动画目标拽到别的页 →
     // 肉眼就是"又卡又跳"。动画期内一律放行。
     BOOL animating = (CACurrentMediaTime() < gDYYYDetailAnimUntil);
-    if (!animating && !self.isTracking && !self.isDragging && !self.isDecelerating) {
+    // 关键：不能再因为"减速中"就放行。手指抬起后 App 往往在减速尾段直接设一次
+    // "旧步长的整页值"（如 9997=13×769），此时放行 → 页面先落到旧网格，两帧后才被兜底纠 →
+    // 肉眼就是"先抬升、再突然掉下来、不跟手"。减速中只要值是整页位，就地改成新网格。
+    if (self.isTracking || self.isDragging) {
+        gDYYYLastSnapReason = self.isTracking ? 1 : 2;
+    } else if (animating) {
+        gDYYYLastSnapReason = 3;
+    } else {
         CGFloat y = DYYYSnapDetailOffsetY(contentOffset.y);
         if (fabs(y - contentOffset.y) > 0.5) {
             contentOffset.y = y;
+            gDYYYLastSnapReason = 0;
+        } else {
+            gDYYYLastSnapReason = 4;
         }
     }
     gDYYYProbeReqY = reqY;
@@ -9142,7 +9153,7 @@ static void DYYYProbeRefresh(UITableView *tv) {
         }
         gDYYYLastLayoutOffsetY = off.y;
 
-        if (gDYYYLayoutStableCount >= 2 && !self.isTracking && !self.isDragging && !self.isDecelerating &&
+        if (gDYYYLayoutStableCount >= 2 && !self.isTracking && !self.isDragging &&
             CACurrentMediaTime() >= gDYYYDetailAnimUntil) {
             CGFloat snapped = DYYYSnapDetailOffsetY(off.y);
             if (fabs(snapped - off.y) > 0.5) {
