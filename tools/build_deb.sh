@@ -29,7 +29,8 @@ cat > build/DYYYdeb/DEBIAN/control <<EOF
 Package: com.huami.dyyy
 Name: DYYY
 Version: ${VERSION}-${REV}
-Description: ${DESCRIPTION:-加固版：启动自检 hook 目标缺失情况并写入设置页报告，全局 UIView hook 增加短路，类解析增加别名兜底。}仅供学习交流，请在 24 小时内自觉删除。
+Description: ${DESCRIPTION:-加固版：启动自检 hook 目标缺失情况并写入设置页报告，全局 UIView hook 增加短路，类解析增加别名兜底。}
+ 仅供学习交流，请在 24 小时内自觉删除。
 Homepage: https://github.com/Good4790/DYYY
 Section: Tweaks
 Depends: firmware (>= 5.0), mobilesubstrate
