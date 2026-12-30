@@ -8928,11 +8928,15 @@ static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
     if (screenH <= 1.0) return y;
     if (y <= 1.0) return 0;
 
-    CGFloat stepSmall = screenH - gCurrentTabBarHeight;   // 769
+    CGFloat tabH = gCurrentTabBarHeight;
+    if (tabH <= 1.0 || tabH > screenH * 0.35) {
+        tabH = (originalTabBarHeight > 1.0 && originalTabBarHeight < screenH * 0.35) ? originalTabBarHeight : 83.0;
+    }
+    CGFloat stepSmall = screenH - tabH;                   // 769
     CGFloat kFull = round(y / screenH);
     CGFloat errFull = fabs(y - kFull * screenH);
     CGFloat kSmall = 0, errSmall = 1e9;
-    if (gCurrentTabBarHeight > 1.0 && stepSmall > 1.0) {
+    if (stepSmall > 1.0) {
         kSmall = round(y / stepSmall);
         errSmall = fabs(y - kSmall * stepSmall);
     }
@@ -9036,6 +9040,7 @@ static void DYYYProbeRefresh(UITableView *tv) {
     NSIndexPath *ip = cell ? [tv indexPathForCell:cell] : nil;
     CGFloat tabH = gCurrentTabBarHeight;
     NSMutableString *txt = [NSMutableString string];
+    [txt appendFormat:@"DYYY 3.0.2-9 build\n"];
     [txt appendFormat:@"req=%.1f off=%.1f size=%.1f fh=%.1f tab=%.1f\n",
                       gDYYYProbeReqY, tv.contentOffset.y, tv.contentSize.height, tv.frame.size.height, tabH];
     [txt appendFormat:@"row=%ld cellY=%.1f cellH=%.1f n=%lu\n",
