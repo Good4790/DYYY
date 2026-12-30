@@ -1,0 +1,26 @@
+{
+ "version": "41.7.0",
+ "binary": "AwemeCore 1.01GB (135314 classes)",
+ "classes_total": 275,
+ "classes_missing": [
+  "XIGDanmakuPlayerView",
+  "AWEPlayInteractionDescriptionScrollView",
+  "AFDSkylightCellBubble",
+  "AWEPlayInteractionStrongifyShareContentView",
+  "AWEPlayInteractionElementMaskView",
+  "AWEFeedPauseRelatedWordComponent",
+  "IESLiveDynamicRankListEntranceView",
+  "AWEPOILivePurchaseAtmosphereView",
+  "IESLiveDynamicUserEnterView",
+  "AWEAwesomeSplashFeedCellOldAccessoryView",
+  "CommentInputContainerView",
+  "AWELuckyCatBannerView",
+  "AWEIncentiveSwiftImplDOUYINLite.IncentivePendantContainerView"
+ ],
+ "selectors_missing_host_hooks": [
+  "aweme:currentIndexWillChange:",
+  "aweme:currentIndexDidChange:",
+  "configWithImageView:",
+  "msg_showMenuForBubbleFrameInScreen:tapLocationInScreen:menuItemList:moreEmoticon:onCell:extra:"
+ ]
+}
