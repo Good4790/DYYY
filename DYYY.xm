@@ -8997,6 +8997,7 @@ static NSMutableArray *gDYYYProbeLog = nil;
 static CFTimeInterval gDYYYProbeLast = 0;
 static CFAbsoluteTime gDYYYProbeShownAt = 0;
 static CGFloat gDYYYProbeReqY = -1;
+static CFTimeInterval gDYYYDetailAnimUntil = 0;   // 分页动画进行中，期间不许再改偏移
 
 static BOOL DYYYProbeEnabled(void) {
     id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDetailProbe"];
@@ -9040,9 +9041,12 @@ static void DYYYProbeRefresh(UITableView *tv) {
     NSIndexPath *ip = cell ? [tv indexPathForCell:cell] : nil;
     CGFloat tabH = gCurrentTabBarHeight;
     NSMutableString *txt = [NSMutableString string];
-    [txt appendFormat:@"DYYY 3.0.2-9 build\n"];
+    [txt appendFormat:@"DYYY 3.0.2-10 build\n"];
     [txt appendFormat:@"req=%.1f off=%.1f size=%.1f fh=%.1f tab=%.1f\n",
                       gDYYYProbeReqY, tv.contentOffset.y, tv.contentSize.height, tv.frame.size.height, tabH];
+    [txt appendFormat:@"drag=%d dec=%d anim=%d\n",
+                      (int)tv.isDragging, (int)tv.isDecelerating,
+                      (int)(CACurrentMediaTime() < gDYYYDetailAnimUntil)];
     [txt appendFormat:@"row=%ld cellY=%.1f cellH=%.1f n=%lu\n",
                       (long)(ip ? ip.row : -1),
                       cell ? cell.frame.origin.y : -1,
@@ -9087,7 +9091,10 @@ static void DYYYProbeRefresh(UITableView *tv) {
 // 分页落位：非动画入口只在静止时改写（拖动/减速中交给 App）
 - (void)setContentOffset:(CGPoint)contentOffset {
     CGFloat reqY = contentOffset.y;
-    if (!self.isDragging && !self.isDecelerating) {
+    // 分页动画期间 UIKit 会逐帧回调这个入口，此时再按"单页"改写，会把动画目标拽到别的页 →
+    // 肉眼就是"又卡又跳"。动画期内一律放行。
+    BOOL animating = (CACurrentMediaTime() < gDYYYDetailAnimUntil);
+    if (!animating && !self.isTracking && !self.isDragging && !self.isDecelerating) {
         CGFloat y = DYYYSnapDetailOffsetY(contentOffset.y);
         if (fabs(y - contentOffset.y) > 0.5) {
             contentOffset.y = y;
@@ -9102,6 +9109,7 @@ static void DYYYProbeRefresh(UITableView *tv) {
 
 // 分页动画入口一定是 App 自己发起的（手指不会直接调），无条件改写步长
 - (void)setContentOffset:(CGPoint)contentOffset animated:(BOOL)animated {
+    if (animated) gDYYYDetailAnimUntil = CACurrentMediaTime() + 0.9;
     CGFloat y = DYYYSnapDetailOffsetY(contentOffset.y);
     if (fabs(y - contentOffset.y) > 0.5) {
         contentOffset.y = y;
@@ -9124,7 +9132,8 @@ static void DYYYProbeRefresh(UITableView *tv) {
             }];
             [CATransaction commit];
         }
-        if (!self.isDragging && !self.isDecelerating) {
+        if (!self.isTracking && !self.isDragging && !self.isDecelerating &&
+            CACurrentMediaTime() >= gDYYYDetailAnimUntil) {
             CGPoint off = self.contentOffset;
             CGFloat snapped = DYYYSnapDetailOffsetY(off.y);
             if (fabs(snapped - off.y) > 0.5) {
