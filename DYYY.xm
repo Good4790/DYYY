@@ -8983,6 +8983,108 @@ static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
 }
 
 
+
+#pragma mark - 详情页页码换算接管（3.0.2-13）
+
+// 探针实测证明：App 请求偏移 = 页号 × 769（旧步长）的**绝对值**。
+// 我们把它改写成 页号 × 852 之后，App 下一次单页推进仍请求 (页号+1)×769，
+// 这个值比当前偏移还小 → UIKit 只能往回滚 → 用户看到"视频掉下来 / 不跟手"。
+// 事后改写偏移这条路天生有这种回退，唯一干净的做法是接管它的「页码↔偏移」换算函数，
+// 让 App 自己算出来的就是 852 网格。
+
+static int gDYYYIndexMathHits = 0;
+
+typedef struct { Class cls; SEL sel; IMP imp; int kind; } DYYYIndexMathSlot;   // kind 1=height 2=offsetY 3=indexForY
+static DYYYIndexMathSlot gDYYYIndexSlots[64];
+static int gDYYYIndexSlotCount = 0;
+
+static DYYYIndexMathSlot *DYYYIndexSlotFor(id self, SEL _cmd) {
+    Class c = object_getClass(self);
+    for (int i = 0; i < gDYYYIndexSlotCount; i++) {
+        if (gDYYYIndexSlots[i].cls == c && gDYYYIndexSlots[i].sel == _cmd) return &gDYYYIndexSlots[i];
+    }
+    for (int i = 0; i < gDYYYIndexSlotCount; i++) {
+        if (gDYYYIndexSlots[i].sel == _cmd) return &gDYYYIndexSlots[i];
+    }
+    return NULL;
+}
+
+static CGFloat DYYYIdxCellHeight(id self, SEL _cmd, NSInteger idx) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen")) return DYYYDetailScreenH();
+    DYYYIndexMathSlot *slot = DYYYIndexSlotFor(self, _cmd);
+    if (slot && slot->imp) return ((CGFloat (*)(id, SEL, NSInteger))slot->imp)(self, _cmd, idx);
+    return 0;
+}
+
+static CGFloat DYYYIdxOffsetY(id self, SEL _cmd, NSInteger idx) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen")) return idx * DYYYDetailScreenH();
+    DYYYIndexMathSlot *slot = DYYYIndexSlotFor(self, _cmd);
+    if (slot && slot->imp) return ((CGFloat (*)(id, SEL, NSInteger))slot->imp)(self, _cmd, idx);
+    return 0;
+}
+
+static NSInteger DYYYIdxForY(id self, SEL _cmd, CGFloat y) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+        CGFloat h = DYYYDetailScreenH();
+        return (h > 1.0) ? (NSInteger)llround(y / h) : 0;
+    }
+    DYYYIndexMathSlot *slot = DYYYIndexSlotFor(self, _cmd);
+    if (slot && slot->imp) return ((NSInteger (*)(id, SEL, CGFloat))slot->imp)(self, _cmd, y);
+    return 0;
+}
+
+static void DYYYInstallDetailIndexMath(void) {
+    static const char *classes[] = {
+        "AWEAwemeDetailTableViewController",
+        "AWEDetailFeedScrollDelegateContainer",
+        "AWEAwemeDetailCellManager",
+        "AWEDetailAwemeListDataController",
+        "AWEDetailFeedListContainer",
+        "AWEAwemeDetailTableView",
+        "AWEAwemeDetailCellViewController",
+        "AWEDetailAwemeListSectionController",
+        NULL,
+    };
+    static const char *sels[] = {
+        "cellHeightAtIndex:",
+        "contentOffsetYForCellAtIndex:",
+        "contentOffsetYForCellAtIndexPath:",
+        "indexForContentOffsetY:",
+        NULL,
+    };
+
+    for (int ci = 0; classes[ci]; ci++) {
+        Class cls = DYYYClassC(classes[ci]);
+        if (!cls) continue;
+        unsigned int mcount = 0;
+        Method *mlist = class_copyMethodList(cls, &mcount);   // 只认「类自己实现」的，避免污染父类
+        for (unsigned int mi = 0; mi < mcount; mi++) {
+            const char *name = sel_getName(method_getName(mlist[mi]));
+            if (!name) continue;
+            for (int si = 0; sels[si]; si++) {
+                if (strcmp(name, sels[si]) != 0) continue;
+                SEL sel = method_getName(mlist[mi]);
+                const char *types = method_getTypeEncoding(mlist[mi]);
+                IMP imp = NULL;
+                if (strcmp(name, "cellHeightAtIndex:") == 0) imp = (IMP)DYYYIdxCellHeight;
+                else if (strncmp(name, "contentOffsetYForCellAtIndex", 28) == 0) imp = (IMP)DYYYIdxOffsetY;
+                else if (strncmp(name, "indexForContentOffsetY", 22) == 0) imp = (IMP)DYYYIdxForY;
+                if (!imp) continue;
+                IMP old = class_replaceMethod(cls, sel, imp, types);
+                if (gDYYYIndexSlotCount < 64) {
+                    gDYYYIndexSlots[gDYYYIndexSlotCount].cls = cls;
+                    gDYYYIndexSlots[gDYYYIndexSlotCount].sel = sel;
+                    gDYYYIndexSlots[gDYYYIndexSlotCount].imp = old;
+                    gDYYYIndexSlotCount++;
+                }
+                if (old) gDYYYIndexMathHits++;
+                break;
+            }
+        }
+        if (mlist) free(mlist);
+    }
+}
+
 #pragma mark - 详情页几何诊断（3.0.2-7 临时）
 
 // 连续多版盲改不收敛，改带探针：把 App 请求的偏移、我们写入的偏移、contentSize、
@@ -9043,9 +9145,10 @@ static void DYYYProbeRefresh(UITableView *tv) {
     NSIndexPath *ip = cell ? [tv indexPathForCell:cell] : nil;
     CGFloat tabH = gCurrentTabBarHeight;
     NSMutableString *txt = [NSMutableString string];
-    [txt appendFormat:@"DYYY 3.0.2-12 build\n"];
+    [txt appendFormat:@"DYYY 3.0.2-13 build\n"];
     [txt appendFormat:@"req=%.1f off=%.1f size=%.1f fh=%.1f tab=%.1f\n",
                       gDYYYProbeReqY, tv.contentOffset.y, tv.contentSize.height, tv.frame.size.height, tabH];
+    [txt appendFormat:@"indexMathHits=%d\n", gDYYYIndexMathHits];
     [txt appendFormat:@"drag=%d dec=%d anim=%d why=%d\n",
                       (int)tv.isDragging, (int)tv.isDecelerating,
                       (int)(CACurrentMediaTime() < gDYYYDetailAnimUntil), gDYYYLastSnapReason];
@@ -9653,6 +9756,7 @@ static void DYYYInstallAdaptiveHiders(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
                    dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
                      DYYYInstallAdaptiveHiders();
+                     DYYYInstallDetailIndexMath();
                    });
 
     Class interactionBaseLabelClass = DYYYClass(@"AWECommentSwiftBizUI.CommentInteractionBaseLabel");

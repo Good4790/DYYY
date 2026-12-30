@@ -1,5 +1,43 @@
 # CHANGELOG
 
+## 3.0.2-13（接管页码换算，2026-12-30）
+
+基线：3.0.2-12。真机探针（`DYYY 3.0.2-12 build`）在减速中抓到：
+
+```
+req=13627.6 off=13627.7 dec=1 anim=0 why=4
+row=15 cellY=12780.0 cellH=852.0 n=2
+```
+
+### 根因：App 用「页号 × 旧步长」的**绝对值**设偏移
+
+- 所有请求值都是 `k×769`（3076=4×769、5383=7×769、6921=9×769、9997=13×769…），是绝对页位，不是相对增量。
+- 我们把它改写成 `k×852` 之后，App 下一次单页推进仍请求 `(k+1)×769`，例如 15 页时请求 `16×769=12304`，
+  **比当前偏移 12780 还小** → UIKit 只能往回滚 → 正是"视频掉下来 / 不跟手"。
+- 结论：事后改写偏移这条路天生带着这种回退，判据再怎么调都躲不掉。
+
+### 修复
+
+接管 App 自己的「页码 ↔ 偏移」换算，让它的输出本来就是屏高网格：
+
+- `cellHeightAtIndex:` → 返屏高；
+- `contentOffsetYForCellAtIndex:` / `contentOffsetYForCellAtIndexPath:` → 返 `页号×屏高`；
+- `indexForContentOffsetY:` → 返 `round(y/屏高)`。
+
+安装方式（`DYYYInstallDetailIndexMath()`，启动 1 秒后后台执行）：
+只遍历候选类（`AWEAwemeDetailTableViewController` / `AWEDetailFeedScrollDelegateContainer` /
+`AWEAwemeDetailCellManager` / `AWEDetailAwemeListDataController` / `AWEDetailFeedListContainer` /
+`AWEAwemeDetailTableView` / `AWEAwemeDetailCellViewController` / `AWEDetailAwemeListSectionController`），
+用 `class_copyMethodList` **只认类自己实现的方法**再 `class_replaceMethod`（不碰父类），
+原 IMP 存入槽表；全屏开关关闭时回落调用原实现。
+
+探针新增 `indexMathHits=N`：**N>0 才说明真的接管到了**。
+
+### 原有偏移改写保留为保险网
+
+命中屏高网格的值（err≤0.5）原样保留，不再改动。
+
+
 ## 3.0.2-8（页号映射修正——漂移的真正原因，2026-12-30）
 
 基线：3.0.2-7 诊断版。真机探针回传（iPhone 14 Pro / 抖音 41.7.0）：
