@@ -1,0 +1,1463 @@
+{
+ "hook_classes": {
+  "ACCStickerContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDCancelMuteAwemeView": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDFastSpeedView": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDFriendRecommendTagView": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDNewFastReplyView": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDPrivacyHalfScreenViewController": [
+   "- (void)configWithImageView:(UIImageView *)imageView",
+   "- (void)updateDarkModeAppearance",
+   "- (void)viewDidLoad",
+   "- (void)viewWillAppear:(BOOL)animated"
+  ],
+  "AFDPureModePageContainerViewController": [
+   "- (BOOL)prefersStatusBarHidden",
+   "- (void)viewDidAppear:(BOOL)animated",
+   "- (void)viewDidDisappear:(BOOL)animated"
+  ],
+  "AFDPureModePageLongPressFastSpeedController": [
+   "- (double)longPressFastSpeedValue"
+  ],
+  "AFDPureModePageTapController": [
+   "- (void)onVideoPlayerViewDoubleClicked:(id)arg1"
+  ],
+  "AFDRecommendToFriendEntranceLabel": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDSkylightCellBubble": [
+   "- (void)layoutSubviews"
+  ],
+  "AFDViewedBottomView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEABTestManager": [
+   "- (void)_saveABTestData:(id)data",
+   "- (void)fetchConfiguration:(id)arg1",
+   "- (void)fetchConfigurationWithRetry:(BOOL)retry completion:(id)completion",
+   "- (void)incrementalUpdateData:(id)data unchangedKeyList:(id)keyList",
+   "- (void)overrideABTestData:(id)data needCleanCache:(BOOL)cleanCache",
+   "- (void)setAbTestData:(id)data"
+  ],
+  "AWEAdAvatarView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEAwemeBackgroundPlayModule": [
+   "- (void)refreshNowPlayingInfoIfNeeded { /* 默认拦截：信息流视频不写控制中心 */ return; }",
+   "- (void)updateNowPlayingInfoAfterSetModel { /* 默认拦截：信息流视频不写控制中心 */ return; }",
+   "- (void)updateNowPlayingInfoPlayback { /* 默认拦截：信息流视频不写控制中心 */ return; }",
+   "- (void)updateNowPlayingInfoWhenResiginActive { /* 默认拦截：信息流视频不写控制中心 */ return; }"
+  ],
+  "AWEAwemeDetailContainerPlayControlConfig": [
+   "- (BOOL)enableUserProfilePostAutoPlay"
+  ],
+  "AWEAwemeDetailTableView": [
+   "- (void)layoutSubviews",
+   "- (void)setFrame:(CGRect)frame"
+  ],
+  "AWEAwemeDetailTableViewController": [
+   "- (BOOL)hasIphoneAutoPlaySwitch",
+   "- (BOOL)prefersStatusBarHidden",
+   "- (CGFloat)fixedCellHeight"
+  ],
+  "AWEAwemeHotSpotTableViewController": [
+   "- (BOOL)prefersStatusBarHidden"
+  ],
+  "AWEAwemeModel": [
+   "- (AWEECommerceLabel *)ecommerceBelowLabel",
+   "- (BOOL)contentFilter",
+   "- (NSArray *)chapterList",
+   "- (NSInteger)acceptedCoCreatorsNums",
+   "- (NSString *)templateBarsString",
+   "- (NSUInteger)awe_playerBackgroundViewShowType",
+   "- (UIColor *)awe_smartBackgroundColor",
+   "- (id)acceptedCoCreators",
+   "- (id)anchorInfo",
+   "- (id)awe_coCreatorFromAuthor",
+   "- (id)awe_coCreatorPoster",
+   "- (id)awe_userModelWithCoCreator:(id)creator",
+   "- (id)commonAnchor",
+   "- (id)commonSearchAnchor",
+   "- (id)hotSpotListModel",
+   "- (id)hotSpotRawData",
+   "- (id)initWithDictionary:(id)arg1 error:(id *)arg2",
+   "- (id)localLifeAnchorInfo",
+   "- (id)minorAnchorInfo",
+   "- (id)mixInfo",
+   "- (id)nearbyFeedDualAnchorInfo",
+   "- (id)playletInfoModel",
+   "- (id)playletRelatedVideoInfoModel",
+   "- (id)relatedMusicAnchor",
+   "- (id)relatedVideo",
+   "- (id)relatedVideoExtra",
+   "- (id)riskInfoModel",
+   "- (id)unAcceptedCoCreators",
+   "- (void)setAnchorInfo:(id)info",
+   "- (void)setCommonAnchor:(id)anchor",
+   "- (void)setCommonSearchAnchor:(id)arg",
+   "- (void)setDescriptionString:(NSString *)desc",
+   "- (void)setEcommerceBelowLabel:(id)label",
+   "- (void)setHotSpotListModel:(id)model",
+   "- (void)setHotSpotRawData:(id)data",
+   "- (void)setLocalLifeAnchorInfo:(id)info",
+   "- (void)setMinorAnchorInfo:(id)info",
+   "- (void)setNearbyFeedDualAnchorInfo:(id)info",
+   "- (void)setRelatedMusicAnchor:(id)anchor",
+   "- (void)setRiskInfoModel:(id)model",
+   "- (void)setTemplateBarsString:(NSString *)string",
+   "- (void)setTextExtras:(NSArray *)extras"
+  ],
+  "AWEAwemePlayVideoViewController": [
+   "- (void)adjustPlaybackSpeed:(float)speed",
+   "- (void)prepareForDisplay",
+   "- (void)setIsAutoPlay:(BOOL)arg0"
+  ],
+  "AWEAwemeStatusModel": [
+   "- (void)setListenVideoStatus:(NSInteger)status"
+  ],
+  "AWEAwesomeSplashFeedCellOldAccessoryView": [
+   "- (id)ddExtraView"
+  ],
+  "AWEBaseListSectionBackgroundView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEBaseListViewController": [
+   "- (void)applyBlurEffectIfNeeded",
+   "- (void)viewDidLayoutSubviews"
+  ],
+  "AWECodeGenStoryRingInfoModel": [
+   "- (NSArray *)storyRingsModelArray",
+   "- (void)setStoryRingsModelArray:(NSArray *)array"
+  ],
+  "AWECommentContainerViewController": [
+   "- (void)viewDidAppear:(BOOL)animated",
+   "- (void)viewDidDisappear:(BOOL)animated",
+   "- (void)viewDidLayoutSubviews"
+  ],
+  "AWECommentGuideLunaAnchorView": [
+   "- (void)layoutSubviews",
+   "- (void)p_didClickSong"
+  ],
+  "AWECommentImageModel": [
+   "- (id)downloadUrl"
+  ],
+  "AWECommentInputBackgroundView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWECommentMediaDownloadConfigLivePhoto": [
+   "- (BOOL)needClientEndWaterMark",
+   "- (BOOL)needClientWaterMark",
+   "- (id)watermarkConfig"
+  ],
+  "AWECommentPanelHeaderSwiftImpl_CommentHeaderGeneralView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWECommentPanelHeaderSwiftImpl_CommentHeaderGoodsView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWECommentPanelHeaderSwiftImpl_CommentHeaderTemplateAnchorView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWECommentPanelListSwiftImpl_CommentBottomTipsContainerViewController": [
+   "- (void)viewWillAppear:(BOOL)animated"
+  ],
+  "AWECommentSwiftBizUI_CommentInteractionBaseLabel": [
+   "- (void)setFrame:(CGRect)frame",
+   "- (void)setText:(NSString *)text"
+  ],
+  "AWEConcernCellLastView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWECorrelationItemTag": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEDPlayerFeedPlayerViewController": [
+   "- (void)adjustPlaybackSpeed:(float)speed",
+   "- (void)prepareForDisplay",
+   "- (void)setIsAutoPlay:(BOOL)arg0",
+   "- (void)viewDidLayoutSubviews"
+  ],
+  "AWEDPlayerProgressContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEDPlayerViewController_Merge": [
+   "- (void)adjustPlaybackSpeed:(float)speed",
+   "- (void)prepareForDisplay",
+   "- (void)setIsAutoPlay:(BOOL)arg0",
+   "- (void)viewDidLayoutSubviews"
+  ],
+  "AWEDProgressCoreContainer": [
+   "- (void)dyyy_syncScheduleLabelsWithCurrentTime:(CGFloat)currentTime totalDuration:(CGFloat)totalDuration",
+   "- (void)updateProgressSliderWithTime:(CGFloat)arg1 totalDuration:(CGFloat)arg2"
+  ],
+  "AWEDSpeedCoreContainer": [
+   "- (double)longPressFastSpeedValue",
+   "- (void)handleFastSpeed:(id)gesture"
+  ],
+  "AWEDSpeedFeedContainer": [
+   "- (double)longPressFastSpeedValue"
+  ],
+  "AWEDSpeedPinchContainer": [
+   "- (double)longPressFastSpeedValue"
+  ],
+  "AWEDanmakuContentLabel": [
+   "- (void)setStrokeColor:(UIColor *)strokeColor",
+   "- (void)setStrokeWidth:(double)strokeWidth",
+   "- (void)setTextColor:(UIColor *)textColor"
+  ],
+  "AWEDateTimeFormatter": [
+   "+ (id)formattedDateForTimestamp:(double)timestamp"
+  ],
+  "AWEDetailFeedScrollDelegateContainer": [
+   "- (CGFloat)fixedCellHeight"
+  ],
+  "AWEDiscoverFeedEntranceView": [
+   "- (id)init"
+  ],
+  "AWEElementStackView": [
+   "+ (void)initialize",
+   "- (NSArray<__kindof UIView *> *)arrangedSubviews",
+   "- (void)dealloc",
+   "- (void)didMoveToWindow",
+   "- (void)layoutSubviews",
+   "- (void)setAlpha:(CGFloat)alpha",
+   "- (void)viewDidAppear:(BOOL)animated",
+   "- (void)viewDidDisappear:(BOOL)animated"
+  ],
+  "AWEFamiliarNavView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEFeedBackgroundPlayManager": [
+   "- (void)refreshNowPlayingInfo { /* 默认拦截：信息流视频不写控制中心 */ return; }",
+   "- (void)refreshNowPlayingInfoIsForce:(BOOL)force { return; }",
+   "- (void)setNowPlayingInfo:(id)info { return; }",
+   "- (void)updateNowPlayingInfoPlayback { /* 默认拦截：信息流视频不写控制中心 */ return; }"
+  ],
+  "AWEFeedChannelManager": [
+   "- (void)reloadChannelWithChannelModels:(id)arg1 currentChannelIDList:(id)arg2 reloadType:(id)arg3 selectedChannelID:(id)arg4"
+  ],
+  "AWEFeedCommentConfigModel": [
+   "- (void)setCommentInputConfigText:(NSString *)text"
+  ],
+  "AWEFeedContainerViewController": [
+   "- (void)aweme:(id)arg1 currentIndexDidChange:(NSInteger)arg2",
+   "- (void)aweme:(id)arg1 currentIndexWillChange:(NSInteger)arg2",
+   "- (void)viewWillLayoutSubviews"
+  ],
+  "AWEFeedIPhoneAutoPlayManager": [
+   "- (BOOL)getFeedIphoneAutoPlayState",
+   "- (BOOL)isAutoPlayOpen"
+  ],
+  "AWEFeedLiveMarkView": [
+   "- (void)setHidden:(BOOL)hidden"
+  ],
+  "AWEFeedLiveTabRevisitControlView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEFeedLiveTabTopSelectionView": [
+   "- (void)setHideTimer:(id)timer"
+  ],
+  "AWEFeedModuleService": [
+   "- (BOOL)getFeedIphoneAutoPlayState"
+  ],
+  "AWEFeedMultiTabSelectedContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEFeedPauseRelatedWordComponent": [
+   "- (id)pauseContentWithModel:(id)arg0",
+   "- (id)recommendsWords",
+   "- (id)updateViewWithModel:(id)arg0",
+   "- (void)setupUI",
+   "- (void)showRelatedRecommendPanelControllerWithSelectedText:(id)arg0"
+  ],
+  "AWEFeedProgressSlider": [
+   "- (CGFloat)dyyy_modelDurationInSeconds",
+   "- (CGFloat)dyyy_scheduleVerticalOffset",
+   "- (NSString *)dyyy_formatTimeFromSeconds:(CGFloat)seconds",
+   "- (void)dyyy_removeScheduleLabels",
+   "- (void)dyyy_updateScheduleLabelsWithCurrentTime:(CGFloat)currentTime totalDuration:(CGFloat)totalDuration",
+   "- (void)setAlpha:(CGFloat)alpha",
+   "- (void)setHidden:(BOOL)hidden",
+   "- (void)setLimitUpperActionArea:(BOOL)arg1"
+  ],
+  "AWEFeedRootViewController": [
+   "- (BOOL)prefersStatusBarHidden"
+  ],
+  "AWEFeedTabJumpGuideView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEFeedTableView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEFeedTopBarContainer": [
+   "- (void)didMoveToSuperview",
+   "- (void)setAlpha:(CGFloat)alpha"
+  ],
+  "AWEFeedUnfollowFamiliarFollowAndDislikeView": [
+   "- (void)showUnfollowFamiliarView"
+  ],
+  "AWEFeedVideoButton": [
+   "- (id)touchUpInsideBlock",
+   "- (void)layoutSubviews",
+   "- (void)setImage:(id)arg1"
+  ],
+  "AWEFeedViewCell": [
+   "- (void)layoutSubviews",
+   "- (void)prepareForReuse",
+   "- (void)setModel:(id)model"
+  ],
+  "AWEFullPageFeedContainerViewController": [
+   "- (BOOL)prefersStatusBarHidden"
+  ],
+  "AWEGeneralSearchModel": [
+   "- (instancetype)initWithDictionary:(id)dict error:(NSError **)error"
+  ],
+  "AWEGradientView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHPChannelInvisibleWaterMarkModel": [
+   "- (BOOL)isAppear",
+   "- (BOOL)isEnter"
+  ],
+  "AWEHPDiscoverFeedEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHPSearchBubbleEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHPTopBarCTAItemView": [
+   "- (void)hideCountRedDot",
+   "- (void)layoutSubviews",
+   "- (void)showRedDot"
+  ],
+  "AWEHPTopTabItemBadgeContentView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHPTopTabItemTextContentView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHotListDataController": [
+   "- (NSNumber *)dyyy_numberValueForLowLikesFilter:(id)rawValue",
+   "- (NSNumber *)dyyy_resolvedDiggCountForAweme:(AWEAwemeModel *)aweme",
+   "- (id)transferAwemeListIfNeededWithArray:(id)arg1 isInitFetch:(BOOL)arg2"
+  ],
+  "AWEHotSearchInnerBottomView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHotSpotBlurView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEHotSpotListModel": [
+   "- (BOOL)disableDisplay",
+   "- (BOOL)disableDisplayInner",
+   "- (NSDictionary *)extraDictionary",
+   "- (NSDictionary *)relativityExtra",
+   "- (NSString *)hotInfoWord",
+   "- (NSString *)hotSpotTipTitle",
+   "- (NSString *)hotSpotTipTitleFooter",
+   "- (NSString *)hotSpotTipTitleHeader",
+   "- (NSString *)i18NTipTitle",
+   "- (NSString *)tipSchema"
+  ],
+  "AWEIMCellLiveStatusContainerView": [
+   "- (void)p_initUI"
+  ],
+  "AWEIMCustomMenuComponent": [
+   "- (void)msg_showMenuForBubbleFrameInScreen:(CGRect)bubbleFrame highLocationInScreen:(CGPoint)highLocation lowLocationInScreen:(CGPoint)lowLocation tryHighLocationFirst:(BOOL)tryHighLocationFirst menuItemList:(NSArray *)menuItems menuPanelOptions:(unsigned long long)menuPanelOptions onCell:(id)cell extra:(id)extra",
+   "- (void)msg_showMenuForBubbleFrameInScreen:(CGRect)bubbleFrame tapLocationInScreen:(CGPoint)tapLocation menuItemList:(NSArray *)menuItems menuPanelOptions:(unsigned long long)menuPanelOptions moreEmoticon:(BOOL)moreEmoticon onCell:(id)cell extra:(id)extra",
+   "- (void)msg_showMenuForBubbleFrameInScreen:(CGRect)bubbleFrame tapLocationInScreen:(CGPoint)tapLocation menuItemList:(NSArray *)menuItems moreEmoticon:(BOOL)moreEmoticon onCell:(id)cell extra:(id)extra"
+  ],
+  "AWEIMEmoticonPreviewV2": [
+   "- (void)dyyy_saveButtonTapped:(UIButton *)sender",
+   "- (void)layoutSubviews"
+  ],
+  "AWEIMFansGroupTopDynamicDomainTemplateView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEIMFeedBottomQuickEmojiInputBar": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEIMFeedVideoQuickReplayInputViewController": [
+   "- (void)viewDidLayoutSubviews"
+  ],
+  "AWEIMInputActionBarInteractor": [
+   "- (void)p_setupUI"
+  ],
+  "AWEIMMessageTabOptPushBannerView": [
+   "- (instancetype)initWithFrame:(CGRect)frame"
+  ],
+  "AWEIMMessageTabSideBarView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEIMPhotoPickerFunctionModel": [
+   "- (BOOL)isSelected",
+   "- (void)setUseShadowIcon:(BOOL)arg1"
+  ],
+  "AWEIMSkylightListView": [
+   "- (void)setFrame:(CGRect)frame"
+  ],
+  "AWEIncentiveSwiftImplDOUYINLite_IncentivePendantContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEInnerNotificationWindow": [
+   "- (void)applyBlurEffectToView:(UIView *)containerView",
+   "- (void)clearBackgroundRecursivelyInView:(UIView *)view",
+   "- (void)didMoveToWindow",
+   "- (void)layoutSubviews",
+   "- (void)setLabelsColorWhiteInView:(UIView *)view",
+   "- (void)setupBlurEffectForNotificationView"
+  ],
+  "AWEInteractionEditTagStickerModel": [
+   "- (id)editTagInfo",
+   "- (void)setEditTagInfo:(id)info"
+  ],
+  "AWEInteractionHashtagStickerModel": [
+   "- (id)hashtagId",
+   "- (id)hashtagInfo",
+   "- (id)hashtagName",
+   "- (void)setHashtagInfo:(id)info"
+  ],
+  "AWELandscapeFeedEntryView": [
+   "- (void)dealloc",
+   "- (void)didMoveToWindow",
+   "- (void)layoutSubviews",
+   "- (void)setAlpha:(CGFloat)alpha"
+  ],
+  "AWELandscapeFeedViewController": [
+   "- (void)viewDidLoad"
+  ],
+  "AWELeftSideBarAddChildTransitionObject": [
+   "- (void)handleShowSliderPanGesture:(id)gr"
+  ],
+  "AWELeftSideBarEntranceView": [
+   "- (void)layoutSubviews",
+   "- (void)leftSideBarEntranceViewTapped:(UITapGestureRecognizer *)gesture",
+   "- (void)setNumericalRedDot:(id)numericalRedDot",
+   "- (void)setRedDot:(id)redDot"
+  ],
+  "AWELeftSideBarModel": [
+   "- (NSArray *)moduleModels",
+   "- (id)filterModuleItems:(id)moduleModel"
+  ],
+  "AWELeftSideBarTopIconHorizontalView": [
+   "- (void)didMoveToSuperview",
+   "- (void)dyyyButtonTapped"
+  ],
+  "AWELeftSideBarTopRightLayoutView": [
+   "- (void)didMoveToSuperview",
+   "- (void)dyyyButtonTapped"
+  ],
+  "AWELeftSideBarWeatherLabel": [
+   "- (id)initWithFrame:(CGRect)frame",
+   "- (void)drawTextInRect:(CGRect)rect"
+  ],
+  "AWELeftSideBarWeatherView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEListKitMagicCollectionView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEListKitTabContentCollectionView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELiveAutoEnterStyleAView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELiveFeedLabelTagView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELiveFeedStatusLabel": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELiveFlowAlertView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELiveGuideElement": [
+   "- (BOOL)enableAutoEnterRoom",
+   "- (BOOL)enableNewAutoEnter"
+  ],
+  "AWELivePostWorkLiveCardLayoutController": [
+   "- (CGFloat)originalTableViewHeight { return DYYYDetailFullCellHeight(%orig); }",
+   "- (void)setOriginalTableViewHeight:(CGFloat)height { %orig(DYYYDetailFullCellHeight(height)); }"
+  ],
+  "AWELivePostWorkLiveCardLayoutDataLayer": [
+   "- (CGFloat)normalHeight { return DYYYDetailFullCellHeight(%orig); }",
+   "- (CGFloat)originalTableViewHeight { return DYYYDetailFullCellHeight(%orig); }",
+   "- (void)setOriginalTableViewHeight:(CGFloat)height { %orig(DYYYDetailFullCellHeight(height)); }"
+  ],
+  "AWELiveSkylightViewModel": [
+   "- (id)dataSource",
+   "- (void)setDataSource:(id)dataSource"
+  ],
+  "AWELiveStatusIndicatorView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELoadingAndVolumeView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWELongPressPanelABSettings": [
+   "+ (NSUInteger)modernLongPressPanelStyleMode"
+  ],
+  "AWELongPressPanelDataManager": [
+   "+ (BOOL)enableModernLongPressPanelConfigWithSceneIdentifier:(id)arg1"
+  ],
+  "AWELongPressPanelTableViewController": [
+   "- (NSArray *)dataArray"
+  ],
+  "AWELongPressPanelViewGroupModel": [],
+  "AWELuckyCatBannerView": [
+   "- (id)init",
+   "- (id)initWithFrame:(CGRect)frame"
+  ],
+  "AWEMarkView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEMixVideoPanelMoreView": [
+   "- (void)layoutSubviews",
+   "- (void)setFrame:(CGRect)frame"
+  ],
+  "AWEModernLongPressHorizontalSettingCell": [
+   "- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath"
+  ],
+  "AWEModernLongPressInteractiveCell": [
+   "- (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)indexPath"
+  ],
+  "AWEModernLongPressPanelTableViewController": [
+   "- (NSArray *)dataArray"
+  ],
+  "AWEModernLongPressPanelUIConfig": [
+   "+ (NSUInteger)modernLongPressPanelStyleMode"
+  ],
+  "AWEMusicCoverButton": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEMusicExtraModel": [
+   "- (id)commentTopBarInfo",
+   "- (void)setCommentTopBarInfo:(id)info"
+  ],
+  "AWENearbyFullScreenViewModel": [
+   "- (void)setHaveSkyLight:(id)arg1",
+   "- (void)setShowSkyLight:(id)arg1"
+  ],
+  "AWENearbySkyLightCapsuleView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWENewLiveSkylightViewController": [
+   "- (void)showSkylight:(BOOL)arg0 animated:(BOOL)arg1 actionMethod:(unsigned long long)arg2",
+   "- (void)updateIsSkylightShowing:(BOOL)arg0"
+  ],
+  "AWENormalModeTabBar": [
+   "+ (void)initialize",
+   "- (void)didMoveToWindow",
+   "- (void)initializeOriginalTabBarHeight",
+   "- (void)layoutSubviews",
+   "- (void)setHidden:(BOOL)hidden"
+  ],
+  "AWENormalModeTabBarBadgeContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWENormalModeTabBarFeedView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWENormalModeTabBarGeneralButton": [
+   "- (BOOL)enableRefresh"
+  ],
+  "AWENormalModeTabBarGeneralPlusButton": [
+   "+ (id)button",
+   "- (void)setImage:(UIImage *)image forState:(UIControlState)state"
+  ],
+  "AWENormalModeTabBarGeneralPlusInnerButton": [
+   "+ (id)buttonWithParams:(id)arg1"
+  ],
+  "AWENormalModeTabBarTextView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEOriginalAdModel": [
+   "- (instancetype)init",
+   "- (instancetype)initWithDictionary:(id)dict error:(NSError **)error"
+  ],
+  "AWEPOIEntryAnchorView": [
+   "- (void)p_addViews"
+  ],
+  "AWEPOILivePurchaseAtmosphereView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayDanmakuInputContainView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionDescriptionLabel": [
+   "- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer",
+   "- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer",
+   "- (void)didMoveToWindow",
+   "- (void)handleHighPriorityLongPress:(UILongPressGestureRecognizer *)gestureRecognizer",
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionDescriptionScrollView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionElementMaskView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionFollowPromptView": [
+   "- (void)layoutSubviews",
+   "- (void)setHidden:(BOOL)hidden"
+  ],
+  "AWEPlayInteractionListenFeedView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionLiveExtendGuideView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionProgressContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionProgressController": [
+   "- (void)dyyy_syncScheduleLabelsWithCurrentTime:(CGFloat)currentTime totalDuration:(CGFloat)totalDuration",
+   "- (void)updateProgressSliderWithTime:(CGFloat)arg1 totalDuration:(CGFloat)arg2"
+  ],
+  "AWEPlayInteractionSearchAnchorView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionSpeedController": [
+   "- (CGFloat)longPressFastSpeedValue",
+   "- (void)changeSpeed:(double)speed",
+   "- (void)handleLongPressFastSpeed:(UILongPressGestureRecognizer *)gesture"
+  ],
+  "AWEPlayInteractionStrongifyShareContentView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionTemplateButton": [
+   "- (id)button",
+   "- (void)setButton:(id)button"
+  ],
+  "AWEPlayInteractionTimestampElement": [
+   "+ (BOOL)shouldActiveWithData:(id)arg1 context:(id)arg2",
+   "- (id)timestampLabel"
+  ],
+  "AWEPlayInteractionUserAvatarElement": [
+   "- (void)layoutElementView",
+   "- (void)onFollowViewClicked:(UITapGestureRecognizer *)gesture"
+  ],
+  "AWEPlayInteractionUserAvatarFollowController": [
+   "- (void)onFollowViewClicked:(UITapGestureRecognizer *)gesture"
+  ],
+  "AWEPlayInteractionUserAvatarOptElementElement": [
+   "- (void)layoutElementView"
+  ],
+  "AWEPlayInteractionUserAvatarView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEPlayInteractionUserProfileContainerView": [
+   "- (void)layoutSubviews",
+   "- (void)setHidden:(BOOL)hidden"
+  ],
+  "AWEPlayInteractionViewController": [
+   "- (void)buttonTouchDown:(UIButton *)sender",
+   "- (void)buttonTouchUp:(UIButton *)sender",
+   "- (void)onPlayer:(id)arg0 didDoubleClick:(id)arg1",
+   "- (void)onVideoPlayerViewDoubleClicked:(id)arg1",
+   "- (void)speedButtonTapped:(UIButton *)sender",
+   "- (void)viewDidDisappear:(BOOL)animated",
+   "- (void)viewDidLayoutSubviews",
+   "- (void)viewWillAppear:(BOOL)animated"
+  ],
+  "AWEProfileAvatarFunctionManager": [
+   "- (BOOL)shouldShowSaveAvatarItem"
+  ],
+  "AWEProfileMentionLabel": [
+   "- (void)handleLongPress:(UILongPressGestureRecognizer *)gesture",
+   "- (void)layoutSubviews"
+  ],
+  "AWEProfileMixItemCollectionViewCell": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEProfileNavigationButton": [
+   "- (void)setupUI"
+  ],
+  "AWEProfilePublishGuideCollectionViewCell": [
+   "- (void)didMoveToSuperview"
+  ],
+  "AWEProfileRichEmptyView": [
+   "- (void)setDetail:(id)detail",
+   "- (void)setTitle:(id)title"
+  ],
+  "AWERLVirtualLabel": [
+   "- (void)setText:(NSString *)text"
+  ],
+  "AWERelatedMusicAnchorModel": [
+   "- (instancetype)init",
+   "- (instancetype)initWithDictionary:(id)dict error:(NSError **)error"
+  ],
+  "AWESearchAnchorListModel": [
+   "- (BOOL)hideWords"
+  ],
+  "AWESearchEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWESettingBaseViewController": [
+   "- (AWESettingBaseViewModel *)viewModel",
+   "- (BOOL)useCardUIStyle",
+   "- (void)dealloc"
+  ],
+  "AWESettingsViewModel": [
+   "- (NSArray *)sectionDataArray"
+  ],
+  "AWEShowPlayletCommentHeaderView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEStoryContainerCollectionView": [
+   "- (void)layoutSubviews",
+   "- (void)setFrame:(CGRect)frame"
+  ],
+  "AWEStoryProgressContainerView": [
+   "- (BOOL)isHidden",
+   "- (void)setCenter:(CGPoint)center",
+   "- (void)setHidden:(BOOL)hidden"
+  ],
+  "AWEStoryProgressSlideView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWETabBarElementContainerView": [
+   "- (void)setHidden:(BOOL)hidden"
+  ],
+  "AWETeenModeAlertView": [
+   "- (BOOL)show"
+  ],
+  "AWETeenModeSimpleAlertView": [
+   "- (BOOL)show"
+  ],
+  "AWETemplateCommonView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWETemplateStaticLabelInfoModel": [
+   "- (NSArray *)containers",
+   "- (void)setContainers:(NSArray *)containers"
+  ],
+  "AWETemplateTagsCommonView": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEURLModel": [],
+  "AWEUserActionSheetView": [
+   "- (void)applyBlurEffectAndWhiteText",
+   "- (void)layoutSubviews"
+  ],
+  "AWEUserModel": [
+   "- (NSNumber *)roomID",
+   "- (id)storyRing",
+   "- (void)setStoryRing:(id)ring"
+  ],
+  "AWEUserNameLabel": [
+   "- (void)layoutSubviews"
+  ],
+  "AWEUserProFileAdVideoDataController": [
+   "- (CGFloat)originalTableViewHeight { return DYYYDetailFullCellHeight(%orig); }",
+   "- (void)updateOriginalTableViewHeight:(CGFloat)height { %orig(DYYYDetailFullCellHeight(height)); }"
+  ],
+  "AWEUserProfileAdDataLayer": [
+   "- (CGFloat)originalTableViewHeight { return DYYYDetailFullCellHeight(%orig); }",
+   "- (void)setOriginalTableViewHeight:(CGFloat)height { %orig(DYYYDetailFullCellHeight(height)); }"
+  ],
+  "AWEUserProfileUGCTaskCardStyleListCollectionViewCell": [
+   "- (BOOL)shouldShowPublishGuide"
+  ],
+  "AWEUserTabListModel": [
+   "- (NSInteger)profileLandingTab"
+  ],
+  "AWEVersionUpdateManager": [
+   "- (id)badgeModule",
+   "- (id)workflow",
+   "- (void)startVersionUpdateWorkflow:(id)arg1 completion:(id)arg2"
+  ],
+  "AWEVideoModel": [
+   "- (AWEURLModel *)playURL",
+   "- (NSArray *)bitrateModels"
+  ],
+  "AWEVideoTypeTagView": [
+   "- (void)setupUI"
+  ],
+  "AppDelegate": [
+   "- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions",
+   "- (void)applicationWillTerminate:(UIApplication *)application",
+   "- (void)dealloc",
+   "- (void)observeValueForKeyPath:(NSString *)keyPath ofObject:(id)object change:(NSDictionary<NSKeyValueChangeKey, id> *)change context:(void *)context"
+  ],
+  "BDByteCastEnvInfo": [
+   "- (BOOL)isVPNActive",
+   "- (void)setIsVPNActive:(BOOL)isVPNActive"
+  ],
+  "BDByteCastMonitorManager": [
+   "- (BOOL)netVPNStatus",
+   "- (void)setNetVPNStatus:(BOOL)netVPNStatus"
+  ],
+  "BDByteCastNetUtilities": [
+   "- (BOOL)getVPNStatus"
+  ],
+  "BDByteCastUtils": [
+   "+ (BOOL)netVPNStatus"
+  ],
+  "BDByteScreenCastContext": [
+   "- (BOOL)isVPNActive",
+   "- (void)setIsVPNActive:(BOOL)isVPNActive"
+  ],
+  "BDMultiContentContainer_ImageContentView": [
+   "- (void)setTransform:(CGAffineTransform)transform"
+  ],
+  "BDXWebView": [
+   "- (void)layoutSubviews"
+  ],
+  "CommentInputContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "DDanmakuPlayerView": [
+   "- (void)setAlpha:(CGFloat)alpha"
+  ],
+  "DUXPopover": [
+   "- (void)layoutSubviews"
+  ],
+  "DYYYCommentBaseFooterView": [
+   "- (void)layoutSubviews"
+  ],
+  "DYYYCommentInteractionBaseLabel": [
+   "- (void)layoutSubviews",
+   "- (void)setBackgroundColor:(UIColor *)color",
+   "- (void)setOpaque:(BOOL)opaque"
+  ],
+  "DYYYLPCopyElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "DYYYLPForwardElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "DYYYLPPictureSearchElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "DYYYLPReportElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "DYYYLPSaveImageElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "DYYYLPSearchElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "DYYYLPShareHorizonSection": [
+   "- (CGSize)sizeForItemAtIndex:(NSInteger)index model:(id)model collectionViewSize:(CGSize)size",
+   "- (void)configCell:(id)cell index:(NSInteger)index model:(id)model"
+  ],
+  "DYYYLPVideoReplyElement": [
+   "- (BOOL)elementShouldShow"
+  ],
+  "HTSLiveDiggView": [
+   "- (void)setIconImageView:(UIImageView *)arg1"
+  ],
+  "HTSLiveStreamPcdnManager": [
+   "+ (void)configAndStartLiveIO",
+   "+ (void)start"
+  ],
+  "HTSLiveStreamQualityFragment": [
+   "- (void)setupStreamQuality:(id)arg1"
+  ],
+  "IESECLiveCardSizeComponent": [
+   "- (void)layoutSubviews"
+  ],
+  "IESECLiveGoodsCardView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESECLivePluginLayoutView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveActivityBannnerView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveAudienceViewController": [
+   "- (BOOL)prefersStatusBarHidden"
+  ],
+  "IESLiveBottomRightCardView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveButton": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveConfigurableShortTouchEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveDanmakuSupremeView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveDanmakuVariousView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveDynamicRankListEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveDynamicUserEnterView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveFeedDrawerEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveGameCPExplainCardContainerImpl": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveGroupLiveComponentView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveHotMessageView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveKTVSongIndicatorView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveLaunchTaskPcdn": [
+   "- (void)excute"
+  ],
+  "IESLiveLayoutPlaceholderView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveLotteryAnimationViewNew": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveMatrixEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLivePreAnnouncementPanelViewNew": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveRedEnvelopeAniLynxView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveShortTouchActionView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveStackView": [
+   "+ (void)initialize",
+   "- (void)dealloc",
+   "- (void)didMoveToWindow",
+   "- (void)layoutSubviews",
+   "- (void)setAlpha:(CGFloat)alpha"
+  ],
+  "IESLiveStickerView": [
+   "- (void)layoutSubviews"
+  ],
+  "IESLiveUserSeqlistFragment": [
+   "- (void)refreshVerticalUserCount:(id)arg1 horizontalUserCount:(id)arg2 trueValue:(NSInteger)trueValue"
+  ],
+  "LOTAnimationView": [
+   "- (void)layoutSubviews"
+  ],
+  "MTKView": [
+   "- (void)layoutSubviews"
+  ],
+  "PlatformCanvasView": [
+   "- (void)layoutSubviews"
+  ],
+  "TTAdSplashModel": [
+   "+ (id)alloc"
+  ],
+  "TTMetalView": [
+   "- (void)setCenter:(CGPoint)center"
+  ],
+  "TTMetalViewNew": [
+   "- (void)setCenter:(CGPoint)center"
+  ],
+  "TTPlayerView": [
+   "- (void)layoutSubviews"
+  ],
+  "UIButton": [
+   "- (void)layoutSubviews"
+  ],
+  "UICollectionView": [
+   "- (void)handlePan:(UIPanGestureRecognizer *)pan"
+  ],
+  "UIImageView": [
+   "- (void)layoutSubviews"
+  ],
+  "UILabel": [
+   "+ (void)load",
+   "- (void)layoutSubviews",
+   "- (void)setText:(NSString *)text"
+  ],
+  "UIMenu": [
+   "+ (instancetype)menuWithTitle:(NSString *)title image:(UIImage *)image identifier:(UIMenuIdentifier)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children"
+  ],
+  "UITextField": [
+   "- (BOOL)becomeFirstResponder",
+   "- (void)willMoveToWindow:(UIWindow *)newWindow"
+  ],
+  "UITextView": [
+   "- (BOOL)becomeFirstResponder",
+   "- (void)willMoveToWindow:(UIWindow *)newWindow"
+  ],
+  "UIView": [
+   "+ (void)openDYYYSettingsFromSender:(UITapGestureRecognizer *)sender",
+   "- (id)initWithFrame:(CGRect)frame",
+   "- (void)dyyy_applyGlobalTransparency",
+   "- (void)layoutSubviews",
+   "- (void)setBackgroundColor:(UIColor *)backgroundColor",
+   "- (void)setFrame:(CGRect)frame"
+  ],
+  "UIViewController": [
+   "- (void)viewWillAppear:(BOOL)animated",
+   "- (void)viewWillDisappear:(BOOL)animated"
+  ],
+  "UIWindow": [
+   "- (instancetype)initWithFrame:(CGRect)frame",
+   "- (void)closeSettings:(UIButton *)button",
+   "- (void)handleDoubleFingerLongPressGesture:(UILongPressGestureRecognizer *)gesture",
+   "- (void)makeKeyAndVisible",
+   "- (void)motionEnded:(UIEventSubtype)motion withEvent:(UIEvent *)event"
+  ],
+  "XIGDanmakuPlayerView": [
+   "- (id)initWithFrame:(CGRect)frame",
+   "- (void)setAlpha:(CGFloat)alpha"
+  ],
+  "YYLabel": [
+   "- (void)setAttributedText:(NSAttributedString *)attributedText"
+  ],
+  "_TtC18IESLiveRevenueImpl32IESLiveSwiftDynamicUserEnterView": [
+   "- (void)layoutSubviews"
+  ],
+  "_TtC18IESLiveRevenueImpl34IESLiveDynamicRankListEntranceView": [
+   "- (void)layoutSubviews"
+  ],
+  "_TtC18IESLiveRevenueImpl35IESLiveSwiftVideoLayerUserEnterView": [
+   "- (void)layoutSubviews"
+  ],
+  "_TtC21AWEIncentiveSwiftImpl20PendantContainerView": [
+   "- (void)layoutSubviews"
+  ],
+  "_TtC33AWECommentLongPressPanelSwiftImpl32CommentLongPressPanelCopyElement": [
+   "- (void)elementTapped"
+  ],
+  "_TtC33AWECommentLongPressPanelSwiftImpl37CommentLongPressPanelSaveImageElement": [
+   "- (BOOL)elementShouldShow",
+   "- (void)elementTapped"
+  ],
+  "_TtCV28AWECommentPanelListSwiftImpl6NEWAPI27CommentCellStickerComponent": [
+   "- (void)handleLongPressWithGes:(UILongPressGestureRecognizer *)gesture"
+  ]
+ },
+ "runtime_class_names": [
+  "AFDCancelMuteAwemeView",
+  "AFDFastSpeedView",
+  "AFDPlayRemoteFeedTableViewController",
+  "AFDPrivacyHalfScreenViewController",
+  "AFDPureModePageContainerViewController",
+  "AVSystemController",
+  "AWEABTestManager",
+  "AWEAwemeBackgroundPlayModule",
+  "AWEAwemeDetailCellViewController",
+  "AWEAwemeDetailTableViewController",
+  "AWEAwemeHotSpotTableViewController",
+  "AWEAwemeModel",
+  "AWEAwemePlayVideoViewController",
+  "AWEBaseElementView",
+  "AWECommentCommerceSwiftImpl.CommentHeaderGeneralView",
+  "AWECommentCommerceSwiftImpl.CommentHeaderGoodsView",
+  "AWECommentIMSwiftImpl.CommentLongPressPanelForwardElement",
+  "AWECommentInputViewController",
+  "AWECommentInputViewSwiftImpl.CommentInputContainerView",
+  "AWECommentInputViewSwiftImpl.CommentInputViewMiddleContainer",
+  "AWECommentLongPressPanelSwiftImpl.CommentLongPressPanelCopyElement",
+  "AWECommentLongPressPanelSwiftImpl.CommentLongPressPanelHorizonSectionController",
+  "AWECommentLongPressPanelSwiftImpl.CommentLongPressPanelReportElement",
+  "AWECommentLongPressPanelSwiftImpl.CommentLongPressPanelSaveImageElement",
+  "AWECommentMediaFeedSwfitImpl.CommentMediaFeedCellViewController",
+  "AWECommentMediaFeedSwfitImpl.CommentMediaFeedCommonImageCellViewController",
+  "AWECommentPanelContainerSwiftImpl.CommentContainerInnerViewController",
+  "AWECommentPanelHeaderSwiftImpl.CommentHeaderTemplateAnchorView",
+  "AWECommentPanelListSwiftImpl.CommentBaseFooterView",
+  "AWECommentPanelListSwiftImpl.CommentBottomTipsContainerViewController",
+  "AWECommentSearchSwiftImpl.CommentLongPressPanelPictureSearchElement",
+  "AWECommentSearchSwiftImpl.CommentLongPressPanelSearchElement",
+  "AWECommentStudioSwiftImpl.CommentLongPressPanelVideoReplyElement",
+  "AWECommentSwiftBizUI.CommentInteractionBaseLabel",
+  "AWEDPlayerFeedPlayerViewController",
+  "AWEDPlayerViewController_Merge",
+  "AWEElementStackView",
+  "AWEFeedAnchorContainerView",
+  "AWEFeedBackgroundPlayManager",
+  "AWEFeedCellViewController",
+  "AWEFeedContainerViewController",
+  "AWEFeedPlayControlImpl.PureModePageCellViewController",
+  "AWEFeedRootViewController",
+  "AWEFeedTableViewController",
+  "AWEFriendsImpl.RichContentNewListViewController",
+  "AWEFullPageFeedContainerViewController",
+  "AWEIMCustomMenuComponent",
+  "AWEIMCustomMenuModel",
+  "AWEIMGiphyMessage",
+  "AWEIMReusableCommonCell",
+  "AWEIncentiveSwiftImplDOUYINLite.IncentivePendantContainerView",
+  "AWELeftSideBarEntranceView",
+  "AWELeftSideBarViewController",
+  "AWELiveFeedLabelTagView",
+  "AWELiveNewPreStreamViewController",
+  "AWELivePrestreamGuideView",
+  "AWELongPressPanelBaseViewModel",
+  "AWELongPressPanelManager",
+  "AWELongPressPanelViewGroupModel",
+  "AWEMixVideoPanelDetailTableViewController",
+  "AWENavigationBar",
+  "AWENormalModeTabBar",
+  "AWENormalModeTabBarGeneralButton",
+  "AWENormalModeTabBarGeneralPlusButton",
+  "AWENoxusHighlightButton",
+  "AWEPlayInteractionFollowPromptView",
+  "AWEPlayInteractionProgressContainerView",
+  "AWEPlayInteractionUserAvatarView",
+  "AWEPlayInteractionViewController",
+  "AWEPlayVideoViewController",
+  "AWEPrivacySettingActionSheet",
+  "AWEPrivacySettingActionSheetConfig",
+  "AWESearchKeyboardVoiceSearchEntranceView",
+  "AWESettingBaseViewController",
+  "AWESettingItemModel",
+  "AWESettingSectionModel",
+  "AWESettingsViewModel",
+  "AWEStoryProgressContainerView",
+  "AWEUIThemeManager",
+  "AWEURLModel",
+  "AWEUserActionSheetView",
+  "AWEUserSheetAction",
+  "AWEVersionUpdateManager",
+  "AWEVideoBSModel",
+  "BDMultiContentContainer.ImageContentView",
+  "DUXBadge",
+  "DUXBaseImageView",
+  "DUXContentSheet",
+  "DUXToast",
+  "HTSLive4LayerContainerView",
+  "IESLiveAudienceViewController",
+  "LynxView",
+  "NSBlock",
+  "SBHUDController",
+  "UIAction",
+  "UICommand",
+  "UIImageView",
+  "UILynxView",
+  "UISlider",
+  "UITabBarButton",
+  "YYAnimatedImageView",
+  "YYImageDecoder",
+  "_UIBarBackground"
+ ],
+ "header_declared_classes": [
+  "ACCEditTagStickerView",
+  "ACCGestureResponsibleStickerView",
+  "ACCStickerContainerView",
+  "AFDAIbumFolioView",
+  "AFDButton",
+  "AFDCancelMuteAwemeView",
+  "AFDFastSpeedView",
+  "AFDFriendRecommendTagView",
+  "AFDPrivacyHalfScreenViewController",
+  "AFDPureModePageContainerViewController",
+  "AFDRecommendToFriendEntranceLabel",
+  "AFDRecommendToFriendTagView",
+  "AFDSkylightCellBubble",
+  "AFDViewedBottomView",
+  "AVSystemController",
+  "AWEABTestManager",
+  "AWEAdAvatarView",
+  "AWEAnimatedImageVideoInfo",
+  "AWEAntiAddictedNoticeBarView",
+  "AWEAwemeDetailNaviBarContainerView",
+  "AWEAwemeDetailTableView",
+  "AWEAwemeDetailTableViewCell",
+  "AWEAwemeDetailTableViewController",
+  "AWEAwemeHotSpotTableViewController",
+  "AWEAwemeModel",
+  "AWEAwemeMusicInfoView",
+  "AWEAwemeOfflineBottomView",
+  "AWEAwemePlayVideoViewController",
+  "AWEAwemeStatisticsModel",
+  "AWEAwemeStatusModel",
+  "AWEAwemeTextExtraModel",
+  "AWEBaseElementView",
+  "AWEBaseListViewController",
+  "AWEBinding",
+  "AWEButton",
+  "AWECodeGenCommonAnchorBasicInfoModel",
+  "AWECommentAudioModel",
+  "AWECommentContainerViewController",
+  "AWECommentGuideLunaAnchorView",
+  "AWECommentImageModel",
+  "AWECommentInputBackgroundView",
+  "AWECommentInputViewController",
+  "AWECommentLivePhotoModel",
+  "AWECommentLongPressPanelContext",
+  "AWECommentLongPressPanelParam",
+  "AWECommentLongPressPanelSwiftImpl_CommentLongPressPanelReportElement",
+  "AWECommentMiniEmoticonPanelView",
+  "AWECommentModel",
+  "AWECommentPublishGuidanceView",
+  "AWECommentSearchAnchorView",
+  "AWEConcernCellLastView",
+  "AWEConcernSkylightCapsuleView",
+  "AWECorrelationItemTag",
+  "AWEDPlayerFeedPlayerViewController",
+  "AWEDPlayerProgressContainerView",
+  "AWEDPlayerViewController_Merge",
+  "AWEDProgressCoreContainer",
+  "AWEDanmakuContainerView",
+  "AWEDanmakuContentLabel",
+  "AWEDanmakuItemTextInfo",
+  "AWEDemaciaChapterProgressSlider",
+  "AWEECommerceEntryView",
+  "AWEECommerceLabel",
+  "AWEElementStackView",
+  "AWEFakeProgressSliderView",
+  "AWEFamiliarNavView",
+  "AWEFeedAnchorContainerView",
+  "AWEFeedChannelManager",
+  "AWEFeedChannelObject",
+  "AWEFeedCommentConfigModel",
+  "AWEFeedContainerContentView",
+  "AWEFeedContainerViewController",
+  "AWEFeedLiveMarkView",
+  "AWEFeedLiveTabRevisitControlView",
+  "AWEFeedLiveTabTopSelectionView",
+  "AWEFeedMultiTabSelectedContainerView",
+  "AWEFeedPauseRelatedWordComponent",
+  "AWEFeedPauseVideoRelatedWordView",
+  "AWEFeedProgressSlider",
+  "AWEFeedRefreshFooter",
+  "AWEFeedRelatedSearchTipView",
+  "AWEFeedRootViewController",
+  "AWEFeedTabJumpGuideView",
+  "AWEFeedTableView",
+  "AWEFeedTableViewController",
+  "AWEFeedTemplateAnchorView",
+  "AWEFeedTopBarContainer",
+  "AWEFeedUnfollowFamiliarFollowAndDislikeView",
+  "AWEFeedVideoButton",
+  "AWEFullPageFeedContainerViewController",
+  "AWEGradientView",
+  "AWEHPDiscoverFeedEntranceView",
+  "AWEHPSearchBubbleEntranceView",
+  "AWEHPTopBarCTAContainer",
+  "AWEHPTopBarCTAItemView",
+  "AWEHPTopTabItemBadgeContentView",
+  "AWEHPTopTabItemModel",
+  "AWEHPTopTabItemTextContentView",
+  "AWEHalfScreenBaseViewController",
+  "AWEHomePageBubbleLiveHeadLabelContentView",
+  "AWEHotListDataController",
+  "AWEHotSearchInnerBottomView",
+  "AWEHotSpotBlurView",
+  "AWEIMCellLiveStatusContainerView",
+  "AWEIMCommentShareUserHorizontalCollectionViewCell",
+  "AWEIMCommentShareUserHorizontalSectionController",
+  "AWEIMCustomMenuModel",
+  "AWEIMEmoticonModel",
+  "AWEIMEmoticonPreviewV2",
+  "AWEIMFansGroupTopDynamicDomainTemplateView",
+  "AWEIMFeedBottomQuickEmojiInputBar",
+  "AWEIMFeedVideoQuickReplayInputViewController",
+  "AWEIMGiphyMessage",
+  "AWEIMInputActionBarInteractor",
+  "AWEIMMessageComponentContext",
+  "AWEIMMessageTabOptPushBannerView",
+  "AWEIMMessageTabSideBarView",
+  "AWEIMReusableCommonCell",
+  "AWEIMStickerModel",
+  "AWEImageAlbumImageModel",
+  "AWEInnerNotificationWindow",
+  "AWELandscapeFeedEntryView",
+  "AWELandscapeFeedViewController",
+  "AWELeftSideBarAddChildTransitionObject",
+  "AWELeftSideBarEntranceView",
+  "AWELeftSideBarItemModel",
+  "AWELeftSideBarModel",
+  "AWELeftSideBarModuleModel",
+  "AWELeftSideBarViewController",
+  "AWELeftSideBarWeatherLabel",
+  "AWELeftSideBarWeatherView",
+  "AWEListKitMagicCollectionView",
+  "AWELiveAutoEnterStyleAView",
+  "AWELiveFeedLabelTagView",
+  "AWELiveFeedStatusLabel",
+  "AWELiveFlowAlertView",
+  "AWELiveFollowFeedCellModel",
+  "AWELiveNewPreStreamViewController",
+  "AWELiveStatusIndicatorView",
+  "AWELoadingAndVolumeView",
+  "AWELongPressPanelBaseViewModel",
+  "AWELongPressPanelManager",
+  "AWELongPressPanelTableViewController",
+  "AWELongPressPanelViewGroupModel",
+  "AWEMarkView",
+  "AWEMixVideoPanelMoreView",
+  "AWEModernLongPressHorizontalSettingCell",
+  "AWEModernLongPressHorizontalSettingItemCell",
+  "AWEModernLongPressInteractiveCell",
+  "AWEModernLongPressPanelTableViewController",
+  "AWEMusicCardModel",
+  "AWEMusicCoverButton",
+  "AWEMusicModel",
+  "AWENavigationBar",
+  "AWENearbyFullScreenViewModel",
+  "AWENearbySkyLightCapsuleView",
+  "AWENewHotSpotBottomBarView",
+  "AWENewLiveSkylightViewController",
+  "AWENormalModeTabBar",
+  "AWENormalModeTabBarBadgeContainerView",
+  "AWENormalModeTabBarController",
+  "AWENormalModeTabBarFeedView",
+  "AWENormalModeTabBarGeneralButton",
+  "AWENormalModeTabBarGeneralPlusButton",
+  "AWENormalModeTabBarTextView",
+  "AWENoxusHighlightButton",
+  "AWEPOIEntryAnchorView",
+  "AWEPOILivePurchaseAtmosphereView",
+  "AWEPlayDanmakuInputContainView",
+  "AWEPlayInteractionAvatarView",
+  "AWEPlayInteractionCoCreatorNewInfoView",
+  "AWEPlayInteractionDescriptionLabel",
+  "AWEPlayInteractionDescriptionScrollView",
+  "AWEPlayInteractionElementMaskView",
+  "AWEPlayInteractionFollowPromptView",
+  "AWEPlayInteractionListenFeedView",
+  "AWEPlayInteractionLiveExtendGuideView",
+  "AWEPlayInteractionNewBaseController",
+  "AWEPlayInteractionProgressContainerView",
+  "AWEPlayInteractionProgressController",
+  "AWEPlayInteractionRelatedVideoView",
+  "AWEPlayInteractionSearchAnchorView",
+  "AWEPlayInteractionSpeedController",
+  "AWEPlayInteractionStrongifyShareContentView",
+  "AWEPlayInteractionTemplateButtonGroup",
+  "AWEPlayInteractionTimestampElement",
+  "AWEPlayInteractionUserAvatarElement",
+  "AWEPlayInteractionUserAvatarFollowController",
+  "AWEPlayInteractionUserAvatarView",
+  "AWEPlayInteractionViewController",
+  "AWEPlayVideoViewController",
+  "AWEPrivacySettingActionSheet",
+  "AWEPrivacySettingActionSheetConfig",
+  "AWEProfileMentionLabel",
+  "AWEProfileMixCollectionView",
+  "AWEProfileMixItemCollectionViewCell",
+  "AWEProfileTaskCardStyleListCollectionViewCell",
+  "AWEProfileToggleView",
+  "AWEProgressLoadingView",
+  "AWEPropGuideV2Model",
+  "AWERLSegmentView",
+  "AWESearchAnchorListModel",
+  "AWESearchAwemeExtraModel",
+  "AWESearchEntranceView",
+  "AWESearchFeedTagView",
+  "AWESearchViewController",
+  "AWESettingBaseViewController",
+  "AWESettingBaseViewModel",
+  "AWESettingItemModel",
+  "AWESettingSectionModel",
+  "AWESettingsTableViewController",
+  "AWESettingsViewModel",
+  "AWEShowPlayletCommentHeaderView",
+  "AWEStoryContainerCollectionView",
+  "AWEStoryProgressContainerView",
+  "AWEStoryProgressSlideView",
+  "AWETabBarElementContainerView",
+  "AWETabBarSkinContainerView",
+  "AWETeenModeAlertView",
+  "AWETeenModeSimpleAlertView",
+  "AWETemplateCommonView",
+  "AWETemplateHotspotView",
+  "AWETemplatePlayletView",
+  "AWETemplateStaticLabelInfoModel",
+  "AWETemplateTagsCommonView",
+  "AWETextViewInternal",
+  "AWEUIAlertView",
+  "AWEURLModel",
+  "AWEUserActionSheetView",
+  "AWEUserModel",
+  "AWEUserNameLabel",
+  "AWEUserSheetAction",
+  "AWEUserWorkCollectionViewComponentCell",
+  "AWEVersionUpdateBadgeModule",
+  "AWEVersionUpdateManager",
+  "AWEVersionUpdateNetworkModule",
+  "AWEVersionUpdateWorkflow",
+  "AWEVideoBSModel",
+  "AWEVideoModel",
+  "AWEVideoPlayDanmakuContainerView",
+  "AWEVideoPlayerConfiguration",
+  "AWEVideoTypeTagView",
+  "BDASplashManager",
+  "BDByteCastEnvInfo",
+  "BDByteCastMonitorManager",
+  "BDByteCastNetUtilities",
+  "BDByteCastUtils",
+  "BDByteScreenCastContext",
+  "BDImageView",
+  "BDXWebView",
+  "CommentInputContainerView",
+  "DDanmakuPlayerView",
+  "DUXAbandonedButton",
+  "DUXBadge",
+  "DUXBasicSheet",
+  "DUXContentSheet",
+  "DUXPopover",
+  "DUXToast",
+  "HTSEventForwardingView",
+  "HTSLiveDiggView",
+  "HTSLiveRoomStatsMessage",
+  "HTSLiveStreamQualityFragment",
+  "IESECLiveCardSizeComponent",
+  "IESECLiveGoodsCardView",
+  "IESECLivePluginLayoutView",
+  "IESFiltersManager",
+  "IESLiveActivityBannnerView",
+  "IESLiveAudienceViewController",
+  "IESLiveBottomRightCardView",
+  "IESLiveButton",
+  "IESLiveConfigurableShortTouchEntranceView",
+  "IESLiveDanmakuSupremeView",
+  "IESLiveDanmakuVariousView",
+  "IESLiveDynamicRankListEntranceView",
+  "IESLiveDynamicUserEnterView",
+  "IESLiveFeedDrawerEntranceView",
+  "IESLiveGameCPExplainCardContainerImpl",
+  "IESLiveGroupLiveComponentView",
+  "IESLiveHotMessageView",
+  "IESLiveKTVSongIndicatorView",
+  "IESLiveLayoutPlaceholderView",
+  "IESLiveLotteryAnimationViewNew",
+  "IESLiveMatrixEntranceView",
+  "IESLivePreAnnouncementPanelViewNew",
+  "IESLiveRedEnvelopeAniLynxView",
+  "IESLiveRoomComponent",
+  "IESLiveShortTouchActionView",
+  "IESLiveStackView",
+  "IESLiveStickerView",
+  "IESLiveUserSeqlistFragment",
+  "LOTAnimationView",
+  "MTKView",
+  "PlatformCanvasView",
+  "SBHUDController",
+  "TTMetalView",
+  "TTPlayerView",
+  "UIView",
+  "URLModel",
+  "XIGDanmakuPlayerView",
+  "YYAnimatedImageView",
+  "_TtC18IESLiveRevenueImpl32IESLiveSwiftDynamicUserEnterView",
+  "_TtC18IESLiveRevenueImpl34IESLiveDynamicRankListEntranceView",
+  "_TtC18IESLiveRevenueImpl35IESLiveSwiftVideoLayerUserEnterView",
+  "_TtC21AWEIncentiveSwiftImpl20PendantContainerView",
+  "_TtC33AWECommentLongPressPanelSwiftImpl32CommentLongPressPanelCopyElement",
+  "_TtC33AWECommentLongPressPanelSwiftImpl37CommentLongPressPanelSaveImageElement"
+ ]
+}
