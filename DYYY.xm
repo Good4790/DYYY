@@ -8974,13 +8974,117 @@ static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
 }
 
 
+#pragma mark - 详情页几何诊断（3.0.2-7 临时）
+
+// 连续多版盲改不收敛，改带探针：把 App 请求的偏移、我们写入的偏移、contentSize、
+// 行矩形、cell 实际 frame、外层滚动容器状态实时显示出来，用户划几下点一下就能回传。
+@interface DYYYDetailProbeCopy : NSObject
++ (void)copy:(UILongPressGestureRecognizer *)g;
+@end
+
+static UILabel *gDYYYProbeLabel = nil;
+static NSMutableArray *gDYYYProbeLog = nil;
+static CFTimeInterval gDYYYProbeLast = 0;
+static CFAbsoluteTime gDYYYProbeShownAt = 0;
+static CGFloat gDYYYProbeReqY = -1;
+
+static BOOL DYYYProbeEnabled(void) {
+    id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDetailProbe"];
+    return v ? [v boolValue] : YES;   // 诊断版默认开，30 秒后自动收起
+}
+
+static void DYYYProbePushLog(NSString *line) {
+    if (!gDYYYProbeLog) gDYYYProbeLog = [NSMutableArray array];
+    [gDYYYProbeLog addObject:line];
+    while (gDYYYProbeLog.count > 6) [gDYYYProbeLog removeObjectAtIndex:0];
+}
+
+static void DYYYProbeRefresh(UITableView *tv) {
+    if (!DYYYProbeEnabled() || !tv) return;
+    CFTimeInterval now = CACurrentMediaTime();
+    if (now - gDYYYProbeLast < 0.25) return;
+    gDYYYProbeLast = now;
+
+    UIWindow *win = [DYYYUtils getActiveWindow];
+    if (!win) return;
+    if (!gDYYYProbeLabel) {
+        CGFloat w = win.bounds.size.width;
+        UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(6, win.safeAreaInsets.top + 8, w - 12, 118)];
+        l.numberOfLines = 12;
+        l.font = [UIFont monospacedSystemFontOfSize:9 weight:UIFontWeightRegular];
+        l.textColor = [UIColor whiteColor];
+        l.backgroundColor = [UIColor colorWithWhite:0 alpha:0.65];
+        l.layer.cornerRadius = 6;
+        l.clipsToBounds = YES;
+        l.userInteractionEnabled = YES;
+        // 长按复制诊断文本
+        UILongPressGestureRecognizer *lp =
+            [[UILongPressGestureRecognizer alloc] initWithTarget:[DYYYDetailProbeCopy class] action:@selector(copy:)];
+        [l addGestureRecognizer:lp];
+        [win addSubview:l];
+        gDYYYProbeLabel = l;
+        gDYYYProbeShownAt = CFAbsoluteTimeGetCurrent();
+    }
+
+    UITableViewCell *cell = tv.visibleCells.firstObject;
+    NSIndexPath *ip = cell ? [tv indexPathForCell:cell] : nil;
+    CGFloat tabH = gCurrentTabBarHeight;
+    NSMutableString *txt = [NSMutableString string];
+    [txt appendFormat:@"req=%.1f off=%.1f size=%.1f fh=%.1f tab=%.1f\n",
+                      gDYYYProbeReqY, tv.contentOffset.y, tv.contentSize.height, tv.frame.size.height, tabH];
+    [txt appendFormat:@"row=%ld cellY=%.1f cellH=%.1f n=%lu\n",
+                      (long)(ip ? ip.row : -1),
+                      cell ? cell.frame.origin.y : -1,
+                      cell ? cell.frame.size.height : -1,
+                      (unsigned long)tv.visibleCells.count];
+
+    // 外层滚动容器（若翻页其实发生在外层，offsets 会是它）
+    UIView *p = tv.superview;
+    int depth = 0;
+    while (p && depth < 6) {
+        if ([p isKindOfClass:[UIScrollView class]] && p != (UIView *)tv) {
+            UIScrollView *sv = (UIScrollView *)p;
+            [txt appendFormat:@"outer[%d]=%@ off=%.1f h=%.1f\n", depth,
+                              NSStringFromClass([p class]), sv.contentOffset.y, sv.frame.size.height];
+            break;
+        }
+        p = p.superview;
+        depth++;
+    }
+    [txt appendString:@"-- 最近落位 --\n"];
+    for (NSString *line in gDYYYProbeLog) [txt appendFormat:@"%@\n", line];
+
+    gDYYYProbeLabel.text = txt;
+
+    if (CFAbsoluteTimeGetCurrent() - gDYYYProbeShownAt > 30.0 && gDYYYProbeLabel.alpha > 0.2) {
+        gDYYYProbeLabel.alpha = 0.18;   // 30 秒后淡下去，不再挡画面；长按仍可复制
+    }
+}
+
+@implementation DYYYDetailProbeCopy
++ (void)copy:(UILongPressGestureRecognizer *)g {
+    if (g.state != UIGestureRecognizerStateBegan) return;
+    NSString *t = gDYYYProbeLabel.text;
+    if (t.length > 0) {
+        [UIPasteboard generalPasteboard].string = t;
+        gDYYYProbeLabel.alpha = 1.0;
+        gDYYYProbeShownAt = CFAbsoluteTimeGetCurrent();
+    }
+}
+@end
+
 // 分页落位：非动画入口只在静止时改写（拖动/减速中交给 App）
 - (void)setContentOffset:(CGPoint)contentOffset {
+    CGFloat reqY = contentOffset.y;
     if (!self.isDragging && !self.isDecelerating) {
         CGFloat y = DYYYSnapDetailOffsetY(contentOffset.y);
         if (fabs(y - contentOffset.y) > 0.5) {
             contentOffset.y = y;
         }
+    }
+    gDYYYProbeReqY = reqY;
+    if (fabs(reqY - contentOffset.y) > 0.5) {
+        DYYYProbePushLog([NSString stringWithFormat:@"set %.0f→%.0f", reqY, contentOffset.y]);
     }
     %orig(contentOffset);
 }
@@ -9016,6 +9120,7 @@ static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
                 self.contentOffset = CGPointMake(off.x, snapped);
             }
         }
+        DYYYProbeRefresh(self);
     }
 }
 
