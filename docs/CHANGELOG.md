@@ -1,5 +1,34 @@
 # CHANGELOG
 
+## 3.0.2-4（精修"主页点开作品视频闪一下"，2026-12-30）
+
+基线：3.0.2-3。场景（用户确认）：**全屏模式开启**，从个人主页点开作品进详情页，视频画面闪一下。
+
+### 现象归因
+
+详情页首个 `layoutSubviews` 里，播放器 `contentView` 的高度是按 `父视图高度 - 底栏高度`（如 956-83=873）摆的，
+**第二次** layout 才被插件拉到满屏（956）。于是用户先看到一帧"矮一截的视频"，随即跳一下 —— 就是他说的"闪一下"。
+而这一次 layout 发生在 push 转场**结束之后**，画面已经静止，所以这 83pt 的跳动完全可见。
+
+同类问题在个人主页还有一处：作品图 y 偏移写成了 `frame.origin.y += gCurrentTabBarHeight`，
+`AWEStoryContainerCollectionView -layoutSubviews` 每次布局都会进来，等于每帧往下叠一份底栏高度。
+
+### 修复
+
+1. `AWEDPlayerFeedPlayerViewController` / `AWEDPlayerViewController_Merge` 的 `viewDidLayoutSubviews`：
+   父高改用 `MAX(contentView.superview.frame.size.height, self.view.bounds.size.height)`。
+   首个 layout 时父容器的 frame 往往还没定到最终高度（873），取根视图高度（956）就能**第一帧就算对**，
+   纠正落在转场动画里，肉眼不可见；比较改 `fabs(...) < 0.5`，避免浮点相等判断漏掉。
+2. 这两处 + 主页作品图的 frame 赋值统一用 `CATransaction setDisableActions:YES` 包住，不产生隐式动画插值。
+3. 主页作品图偏移改为「首次布局记基准 y → 目标 y = 基准 + 底栏高度」的绝对定位，幂等，不再累积。
+
+### 真机验证点
+
+- 全屏开关开/关两种状态下各点开一次主页作品，看首帧是否还有跳动。
+- 主页上下滑动几个来回，作品图 y 是否稳定（旧版会越滑越往下）。
+- 详情页内上滑切下一个视频，画面是否仍稳定。
+
+
 ## 3.0.2-3（修复启动看门狗，2026-12-30）
 
 基线：3.0.2-2。用户真机（iPhone 14 Pro / iOS 16.1.2 / 抖音 41.7.0）装上 3.0.2-2 后启动被系统杀掉。

@@ -122,6 +122,19 @@ GITHUB_ACTIONS=true make package
 | `images` | 字符串数组 | 附加图片集合 |
 | `img` | 字符串数组 | 附加图片集合（备用） |
 
+## 踩过的坑：主页点开作品"闪一下"（3.0.2-4）
+
+全屏模式下从个人主页点开作品，详情页首帧会先按 `父视图高度 - 底栏高度`（956→873）渲染一帧，
+第二次 layout 才被拉满到 956。这一跳发生在 push 转场结束之后，画面已静止，所以肉眼就是"闪一下"。
+
+修法不是把纠正写得更狠，而是**让它第一帧就发生**：
+首个 layout 时 `contentView.superview.frame` 常常还是 873，光用它算必然算错；
+改成 `MAX(父视图高度, self.view.bounds.size.height)` 取最终高度，纠正就落在转场动画里，看不见。
+所有 frame 赋值再包一层 `CATransaction setDisableActions:YES`，避免隐式动画插值。
+
+同一类错误的另一种形态：主页作品图 y 偏移写 `origin.y += 底栏高度`，
+而 `layoutSubviews` 每次都进，等于每帧叠一份高度 —— 必须改成"记基准 y → 目标 = 基准 + 底栏"的绝对定位。
+
 ## 许可证
 
 详见 [`LICENSE`](LICENSE)。

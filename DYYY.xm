@@ -7881,14 +7881,24 @@ static Class tabBarButtonClass = nil;
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
             CGRect frame = contentView.frame;
-            CGFloat parentHeight = contentView.superview.frame.size.height;
+            // 关键：首帧 contentView.superview 的 frame 可能还没定到最终高度，
+            // 拿它算就会让「少一个底栏」的高度先渲染一帧，第二次 layout 才拉满 —— 肉眼就是视频闪一下。
+            // 取「父视图高度」与「VC 根视图高度」的较大值，第一次 layout 就算对，纠正落在转场动画里，看不见。
+            CGFloat parentHeight = MAX(contentView.superview.frame.size.height, self.view.bounds.size.height);
+            CGFloat targetHeight = frame.size.height;
 
-            if (frame.size.height == parentHeight - gCurrentTabBarHeight) {
-                frame.size.height = parentHeight;
+            if (fabs(frame.size.height - (parentHeight - gCurrentTabBarHeight)) < 0.5) {
+                targetHeight = parentHeight;
+            } else if (fabs(frame.size.height - (parentHeight - gCurrentTabBarHeight * 2)) < 0.5) {
+                targetHeight = parentHeight - gCurrentTabBarHeight;
+            }
+
+            if (fabs(targetHeight - frame.size.height) > 0.5) {
+                frame.size.height = targetHeight;
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
                 contentView.frame = frame;
-            } else if (frame.size.height == parentHeight - (gCurrentTabBarHeight * 2)) {
-                frame.size.height = parentHeight - gCurrentTabBarHeight;
-                contentView.frame = frame;
+                [CATransaction commit];
             }
         }
     }
@@ -7948,14 +7958,24 @@ static Class tabBarButtonClass = nil;
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
             CGRect frame = contentView.frame;
-            CGFloat parentHeight = contentView.superview.frame.size.height;
+            // 关键：首帧 contentView.superview 的 frame 可能还没定到最终高度，
+            // 拿它算就会让「少一个底栏」的高度先渲染一帧，第二次 layout 才拉满 —— 肉眼就是视频闪一下。
+            // 取「父视图高度」与「VC 根视图高度」的较大值，第一次 layout 就算对，纠正落在转场动画里，看不见。
+            CGFloat parentHeight = MAX(contentView.superview.frame.size.height, self.view.bounds.size.height);
+            CGFloat targetHeight = frame.size.height;
 
-            if (frame.size.height == parentHeight - gCurrentTabBarHeight) {
-                frame.size.height = parentHeight;
+            if (fabs(frame.size.height - (parentHeight - gCurrentTabBarHeight)) < 0.5) {
+                targetHeight = parentHeight;
+            } else if (fabs(frame.size.height - (parentHeight - gCurrentTabBarHeight * 2)) < 0.5) {
+                targetHeight = parentHeight - gCurrentTabBarHeight;
+            }
+
+            if (fabs(targetHeight - frame.size.height) > 0.5) {
+                frame.size.height = targetHeight;
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
                 contentView.frame = frame;
-            } else if (frame.size.height == parentHeight - (gCurrentTabBarHeight * 2)) {
-                frame.size.height = parentHeight - gCurrentTabBarHeight;
-                contentView.frame = frame;
+                [CATransaction commit];
             }
         }
     }
@@ -8680,9 +8700,25 @@ static Class TagViewClass = nil;
 
                 if (isWorkImage) {
                     // 修复作者主页作品图片上移问题
+                    // 必须记基准 y 再按「基准 + 底栏高度」绝对定位：
+                    // 原来写成 frame.origin.y += gCurrentTabBarHeight，而 layoutSubviews 每次布局都会进来，
+                    // 等于每帧往下叠一份底栏高度，肉眼就是主页作品图一跳一跳 / 闪一下。
+                    static char kDYYYProfileWorkImageBaseYKey;
+                    NSNumber *storedBaseY = objc_getAssociatedObject(subview, &kDYYYProfileWorkImageBaseYKey);
+                    if (!storedBaseY) {
+                        storedBaseY = @(subview.frame.origin.y);
+                        objc_setAssociatedObject(subview, &kDYYYProfileWorkImageBaseYKey, storedBaseY,
+                                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    }
+                    CGFloat targetY = storedBaseY.doubleValue + gCurrentTabBarHeight;
                     CGRect frame = subview.frame;
-                    frame.origin.y += gCurrentTabBarHeight;
-                    subview.frame = frame;
+                    if (fabs(frame.origin.y - targetY) > 0.5) {
+                        frame.origin.y = targetY;
+                        [CATransaction begin];
+                        [CATransaction setDisableActions:YES];
+                        subview.frame = frame;
+                        [CATransaction commit];
+                    }
                 }
             }
         }
