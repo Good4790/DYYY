@@ -21,6 +21,7 @@
 
 #import "AWMSafeDispatchTimer.h"
 #import "DYYYConstants.h"
+#import "DYYYCompat.h"
 #import "DYYYFloatClearButton.h"
 #import "DYYYFloatSpeedButton.h"
 #import "DYYYSettingViewController.h"
@@ -865,7 +866,7 @@ static BOOL DYYYShouldHandleSpeedFeatures(void) {
 
         } else if (xPct >= 0.80) { // 右边缘 → 音量
             gMode = DYEdgeModeVolume;
-            gStartVal = [[objc_getClass("AVSystemController") sharedAVSystemController] volumeForCategory:@"Audio/Video"];
+            gStartVal = [[DYYYClassC("AVSystemController") sharedAVSystemController] volumeForCategory:@"Audio/Video"];
 
         } else {
             gMode = DYEdgeModeNone; // 中间区域走原逻辑
@@ -889,7 +890,7 @@ static BOOL DYYYShouldHandleSpeedFeatures(void) {
 
             } else { // DYEdgeModeVolume
                 // iOS 18 音量控制 + 系统音量 HUD
-                [[objc_getClass("AVSystemController") sharedAVSystemController] setVolumeTo:newVal forCategory:@"Audio/Video"];
+                [[DYYYClassC("AVSystemController") sharedAVSystemController] setVolumeTo:newVal forCategory:@"Audio/Video"];
             }
 
             // 吞掉滚动：归零 translation，防止内容位移
@@ -7402,6 +7403,12 @@ static Class tabBarButtonClass = nil;
         return;
     }
 
+    // 加固：全屏开关关闭时直接走原实现，避免每个 UIView 改色都去爬响应链
+    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
+        %orig(backgroundColor);
+        return;
+    }
+
     if (DYYYGetBool(@"DYYYEnableFullScreen")) {
         UIViewController *vc = [DYYYUtils firstAvailableViewControllerFromView:self];
         if ([vc isKindOfClass:%c(AWEAwemeDetailTableViewController)] ||
@@ -7416,6 +7423,11 @@ static Class tabBarButtonClass = nil;
 
 - (void)layoutSubviews {
     %orig;
+
+    // 加固：两个相关开关都关闭时不做任何后续判断
+    if (!DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYGetBool(@"DYYYEnableCommentBlur")) {
+        return;
+    }
 
     if (DYYYGetBool(@"DYYYEnableFullScreen")) {
         if (self.frame.size.height == originalTabBarHeight && originalTabBarHeight > 0) {
@@ -7449,6 +7461,12 @@ static Class tabBarButtonClass = nil;
 
     BOOL enableBlur = DYYYGetBool(@"DYYYEnableCommentBlur");
     BOOL enableFS = DYYYGetBool(@"DYYYEnableFullScreen");
+
+    // 加固：两个开关都关闭时，本方法原本什么也不做，直接返回省掉响应链遍历
+    if (!enableBlur && !enableFS) {
+        %orig(frame);
+        return;
+    }
 
     UIViewController *vc = [DYYYUtils firstAvailableViewControllerFromView:self];
     Class DetailVCClass = NSClassFromString(@"AWEMixVideoPanelDetailTableViewController");
@@ -7774,7 +7792,7 @@ static Class tabBarButtonClass = nil;
             [(AWEDPlayerFeedPlayerViewController *)vc setVideoControllerPlaybackRate:newSpeed];
             speedApplied = YES;
         }
-        if ([vc isKindOfClass:objc_getClass("AWEDPlayerViewController_Merge")]) {
+        if ([vc isKindOfClass:DYYYClassC("AWEDPlayerViewController_Merge")]) {
             [(AWEAwemePlayVideoViewController *)vc setVideoControllerPlaybackRate:newSpeed];
             speedApplied = YES;
         }
@@ -9262,12 +9280,15 @@ static void findTargetViewInView(UIView *view) {
 }
 
 %ctor {
-    Class interactionBaseLabelClass = objc_getClass("AWECommentSwiftBizUI.CommentInteractionBaseLabel");
+    // 加固：启动时后台扫描一遍全部依赖类，缺失清单在设置页「兼容性自检」可见
+    [DYYYCompat runScanIfNeeded];
+
+    Class interactionBaseLabelClass = DYYYClass(@"AWECommentSwiftBizUI.CommentInteractionBaseLabel");
     if (interactionBaseLabelClass) {
         %init(DYYYCommentExactTimeGroup, AWECommentSwiftBizUI_CommentInteractionBaseLabel = interactionBaseLabelClass);
     }
     
-    Class imMenuComponentClass = objc_getClass("AWEIMCustomMenuComponent");
+    Class imMenuComponentClass = DYYYClassC("AWEIMCustomMenuComponent");
     if (imMenuComponentClass) {
         SEL legacySelector = NSSelectorFromString(@"msg_showMenuForBubbleFrameInScreen:tapLocationInScreen:menuItemList:moreEmoticon:onCell:extra:");
         SEL tapLocationSelector = NSSelectorFromString(@"msg_showMenuForBubbleFrameInScreen:tapLocationInScreen:menuItemList:menuPanelOptions:moreEmoticon:onCell:extra:");
@@ -9289,7 +9310,7 @@ static void findTargetViewInView(UIView *view) {
     if (DYYYGetBool(@"DYYYUserAgreementAccepted")) {
         static dispatch_once_t onceToken;
         dispatch_once(&onceToken, ^{
-          Class wSwiftImpl = objc_getClass("AWECommentInputViewSwiftImpl.CommentInputContainerView");
+          Class wSwiftImpl = DYYYClassC("AWECommentInputViewSwiftImpl.CommentInputContainerView");
           %init(CommentInputContainerView = wSwiftImpl);
         });
         BOOL isAutoPlayEnabled = DYYYGetBool(@"DYYYEnableAutoPlay");
@@ -9305,31 +9326,31 @@ static void findTargetViewInView(UIView *view) {
         isFloatSpeedButtonEnabled = [defaults boolForKey:@"DYYYEnableFloatSpeedButton"];
 
         // 初始化红包激励挂件容器视图类组
-        Class incentivePendantClass = objc_getClass("AWEIncentiveSwiftImplDOUYINLite.IncentivePendantContainerView");
+        Class incentivePendantClass = DYYYClassC("AWEIncentiveSwiftImplDOUYINLite.IncentivePendantContainerView");
         if (incentivePendantClass) {
             %init(IncentivePendantGroup, AWEIncentiveSwiftImplDOUYINLite_IncentivePendantContainerView = incentivePendantClass);
         }
-        Class imageContentClass = objc_getClass("BDMultiContentContainer.ImageContentView");
+        Class imageContentClass = DYYYClassC("BDMultiContentContainer.ImageContentView");
         if (imageContentClass) {
             %init(BDMultiContentImageViewGroup, BDMultiContentContainer_ImageContentView = imageContentClass);
         }
 
         // 动态获取 Swift 类并初始化对应的组
-        Class commentHeaderGeneralClass = objc_getClass("AWECommentCommerceSwiftImpl.CommentHeaderGeneralView");
+        Class commentHeaderGeneralClass = DYYYClassC("AWECommentCommerceSwiftImpl.CommentHeaderGeneralView");
         if (commentHeaderGeneralClass) {
             %init(CommentHeaderGeneralGroup, AWECommentPanelHeaderSwiftImpl_CommentHeaderGeneralView = commentHeaderGeneralClass);
         }
 
-        Class commentHeaderGoodsClass = objc_getClass("AWECommentCommerceSwiftImpl.CommentHeaderGoodsView");
+        Class commentHeaderGoodsClass = DYYYClassC("AWECommentCommerceSwiftImpl.CommentHeaderGoodsView");
         if (commentHeaderGoodsClass) {
             %init(CommentHeaderGoodsGroup, AWECommentPanelHeaderSwiftImpl_CommentHeaderGoodsView = commentHeaderGoodsClass);
         }
-        Class commentHeaderTemplateClass = objc_getClass("AWECommentPanelHeaderSwiftImpl.CommentHeaderTemplateAnchorView");
+        Class commentHeaderTemplateClass = DYYYClassC("AWECommentPanelHeaderSwiftImpl.CommentHeaderTemplateAnchorView");
         if (commentHeaderTemplateClass) {
             %init(CommentHeaderTemplateGroup, AWECommentPanelHeaderSwiftImpl_CommentHeaderTemplateAnchorView = commentHeaderTemplateClass);
         }
 
-        Class tipsVCClass = objc_getClass("AWECommentPanelListSwiftImpl.CommentBottomTipsContainerViewController");
+        Class tipsVCClass = DYYYClassC("AWECommentPanelListSwiftImpl.CommentBottomTipsContainerViewController");
         if (tipsVCClass) {
             %init(CommentBottomTipsVCGroup, AWECommentPanelListSwiftImpl_CommentBottomTipsContainerViewController = tipsVCClass);
         }
@@ -9358,8 +9379,8 @@ static void findTargetViewInView(UIView *view) {
 }
 
 %ctor {
-    Class c = objc_getClass("AWECommentSwiftBizUI.CommentInteractionBaseLabel");
-    Class fc = objc_getClass("AWECommentPanelListSwiftImpl.CommentBaseFooterView");
+    Class c = DYYYClassC("AWECommentSwiftBizUI.CommentInteractionBaseLabel");
+    Class fc = DYYYClassC("AWECommentPanelListSwiftImpl.CommentBaseFooterView");
     if (c || fc) {
         %init(DYYYCommentBlurLabelGroup, DYYYCommentInteractionBaseLabel = c, DYYYCommentBaseFooterView = fc);
     }
@@ -9388,7 +9409,7 @@ static void findTargetViewInView(UIView *view) {
 %end
 
 %ctor {
-    if (objc_getClass("AWEFeedBackgroundPlayManager") || objc_getClass("AWEAwemeBackgroundPlayModule")) {
+    if (DYYYClassC("AWEFeedBackgroundPlayManager") || DYYYClassC("AWEAwemeBackgroundPlayModule")) {
         %init(DYYYFeedNowPlayingGroup);
     }
 }

@@ -14,6 +14,8 @@
 #import "DYYYOptionsSelectionView.h"
 
 #import "DYYYConstants.h"
+#import "DYYYCompat.h"
+#import "DYYYCompatReportViewController.h"
 #import "DYYYSettingsHelper.h"
 #import "DYYYUtils.h"
 
@@ -3619,10 +3621,51 @@ speedSettingsItem.detail = trimmedText;
                                 onConfirm:nil];
     };
     [aboutItems addObject:licenseItem];
+
+    // ===== 兼容性自检（加固层）=====
+    AWESettingSectionModel *compatSection = [[%c(AWESettingSectionModel) alloc] init];
+    compatSection.sectionHeaderTitle = @"兼容性自检";
+    compatSection.sectionHeaderHeight = 40;
+    compatSection.type = 0;
+    NSMutableArray<AWESettingItemModel *> *compatItems = [NSMutableArray array];
+
+    AWESettingItemModel *compatReportItem = [[%c(AWESettingItemModel) alloc] init];
+    compatReportItem.identifier = @"DYYYCompatReport";
+    compatReportItem.title = @"适配自检报告";
+    compatReportItem.detail = @"查看当前抖音版本的类命中情况";
+    compatReportItem.type = 0;
+    compatReportItem.svgIconImageName = @"ic_memorycard_outlined_20";
+    compatReportItem.cellType = 26;
+    compatReportItem.colorStyle = 0;
+    compatReportItem.isEnable = YES;
+    compatReportItem.cellTappedBlock = ^{
+      UIViewController *host = rootVC.navigationController ?: rootVC;
+      [DYYYCompatReportViewController presentFromViewController:host];
+    };
+    [compatItems addObject:compatReportItem];
+
+    AWESettingItemModel *compatRescanItem = [[%c(AWESettingItemModel) alloc] init];
+    compatRescanItem.identifier = @"DYYYCompatRescan";
+    compatRescanItem.title = @"重新检测";
+    compatRescanItem.detail = @"换过抖音版本后点这里刷新";
+    compatRescanItem.type = 0;
+    compatRescanItem.svgIconImageName = @"ic_cloudarrowdown_outlined_20";
+    compatRescanItem.cellType = 26;
+    compatRescanItem.colorStyle = 0;
+    compatRescanItem.isEnable = YES;
+    compatRescanItem.cellTappedBlock = ^{
+      [DYYYUtils showToast:@"正在重新检测…"];
+      [DYYYCompat rescanWithCompletion:^{
+        [DYYYUtils showToast:[DYYYCompat summaryLine]];
+      }];
+    };
+    [compatItems addObject:compatRescanItem];
+    compatSection.itemArray = compatItems;
+
     mainSection.itemArray = mainItems;
     aboutSection.itemArray = aboutItems;
 
-    viewModel.sectionDataArray = @[ mainSection, cleanupSection, backupSection, aboutSection ];
+    viewModel.sectionDataArray = @[ mainSection, compatSection, cleanupSection, backupSection, aboutSection ];
     objc_setAssociatedObject(settingsVC, &kViewModelKey, viewModel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [rootVC.navigationController pushViewController:(UIViewController *)settingsVC animated:YES];
 }

@@ -19,6 +19,21 @@
 - [解析下载接口](#解析下载接口)
 - [许可证](#许可证)
 
+## 加固版（3.0.2-1）
+
+在 3.0.2 基础上加了一层「兼容性自检」，不改任何既有功能的默认行为：
+
+- 启动时后台扫一遍全部 275 个 hook 目标 + 67 个运行时引用类，缺哪些直接写进抖音设置页
+  **DYYY → 兼容性自检 → 适配自检报告**，支持复制全文、重新检测。
+- `objc_getClass` 全部改为带别名兜底的 `DYYYClassC`：类改名（模块前缀变化）时按同名类自动改指，
+  并在报告第三段列出"请求名 → 实际类"。
+- 全局 `UIView` 的 `setFrame:` / `setBackgroundColor:` / `layoutSubviews` 加了开关短路，
+  两个相关开关全关时不再遍历响应链。
+
+适配新版抖音的路线：`tools/extract_deps.py` 出清单 → 拿到目标版本类清单后用
+`tools/diff_for_version.py --headers <dump目录>` 出「缺失类 / 方法改名」两张表 → 逐项改别名或重写 hook。
+详见 `docs/CHANGELOG.md`。
+
 ## 构建与打包
 
 需先配置 [Theos](https://github.com/roothide/theos)（roothide 分支）及对应 iOS SDK。

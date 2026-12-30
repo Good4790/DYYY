@@ -5,3 +5,5 @@ Aweme
 Makefile.local
 headers
 .vscode/
+build/
+packages/
