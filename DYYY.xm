@@ -7284,32 +7284,59 @@ static Class tabBarButtonClass = nil;
 // 叠在评论区毛玻璃上就是那个"小黑块"。这里递归两层，把所有带任何不透明度（含 0.09）的背景清掉，
 // 并把 opaque 关掉（不透明层配 clear 底会渲染成纯黑块）。不再依赖毛玻璃开关——它不属于毛玻璃功能，
 // 任何人开着都应干净。
-static void DYYYClearTranslucentBackgrounds(UIView *view, int depth) {
-    if (!view || depth > 2) return;
+static int DYYYClearTranslucentBackgrounds(UIView *view, int depth) {
+    if (!view || depth > 2) return 0;
+    int cleared = 0;
     UIColor *bg = view.backgroundColor;
     if (bg && CGColorGetAlpha(bg.CGColor) > 0.005) {
         view.backgroundColor = [UIColor clearColor];
+        cleared++;
     }
     CGColorRef lbg = view.layer.backgroundColor;
     if (lbg && CGColorGetAlpha(lbg) > 0.005) {
         view.layer.backgroundColor = [UIColor clearColor].CGColor;
+        cleared++;
     }
-    if (view.opaque) view.opaque = NO;
-    if (view.layer.opaque) view.layer.opaque = NO;
+    if (view.opaque) {
+        view.opaque = NO;
+        cleared++;
+    }
+    if (view.layer.opaque) {
+        view.layer.opaque = NO;
+        cleared++;
+    }
 
     if ([view isKindOfClass:[UIButton class]]) {
-        UILabel *tl = ((UIButton *)view).titleLabel;
-        DYYYClearTranslucentBackgrounds(tl, depth + 1);
+        cleared += DYYYClearTranslucentBackgrounds(((UIButton *)view).titleLabel, depth + 1);
     }
     for (UIView *sub in view.subviews) {
-        DYYYClearTranslucentBackgrounds(sub, depth + 1);
+        cleared += DYYYClearTranslucentBackgrounds(sub, depth + 1);
+    }
+    return cleared;
+}
+
+// 这一行会被复用来回滚：底色常常在"配置/复用之后"才被重新设上，只在 layoutSubviews 清一次
+// 就会出现"滑一下有一会儿没有"的时有时无。做法：清到东西就再挂一次下一帧补清；
+// 已经干净则不排队（避免滚动时每帧排一串任务）。
+static void DYYYClearFooterSoon(UIView *view) {
+    if (!view) return;
+    if (DYYYClearTranslucentBackgrounds(view, 0) > 0) {
+        __weak UIView *weakView = view;
+        dispatch_async(dispatch_get_main_queue(), ^{
+          UIView *strongView = weakView;
+          if (strongView) DYYYClearTranslucentBackgrounds(strongView, 0);
+        });
     }
 }
 
 %hook DYYYCommentBaseFooterView
 - (void)layoutSubviews {
     %orig;
-    DYYYClearTranslucentBackgrounds((UIView *)self, 0);
+    DYYYClearFooterSoon((UIView *)self);
+}
+- (void)didMoveToWindow {
+    %orig;
+    DYYYClearFooterSoon((UIView *)self);
 }
 %end
 %end

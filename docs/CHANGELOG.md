@@ -1,5 +1,30 @@
 # CHANGELOG
 
+## 3.0.2-15（评论「展开N条回复」小黑块，2026-12-30）
+
+版本号按要求固定为 3.0.2-15，后续修都在同一版本号与同一文件名上覆盖重建。
+
+### 现象
+
+评论区每行下面的「展开1条回复 / 展开3条回复」右侧有一个小黑块；**滑动时时有时无**。
+
+### 根因
+
+- `AWECommentPanelListSwiftImpl.CommentBaseFooterView` 里，按钮的 `UIButtonLabel` 带 ~0.09 不透明度的黑底，
+  按钮自身/容器还可能再叠一层；0.09 的黑压在评论区毛玻璃上就是那个模糊小块。
+- 旧实现两处漏：①只在毛玻璃开关打开时才清；②只清 alpha ≥0.99 的实色，0.09 被跳过。
+- 时有时无：这行是**复用**的，底色常在"配置/复用之后"才重新设上，只在 `layoutSubviews` 清一次就会漏。
+
+### 修复
+
+1. `DYYYClearTranslucentBackgrounds()` 递归两层，`backgroundColor` / `layer.backgroundColor` 只要有
+   任何不透明度（>0.005）就清成透明，并把 `opaque` / `layer.opaque` 关掉（不透明层配透明底会渲染成纯黑）。
+2. 不再依赖 `DYYYEnableCommentBlur`。
+3. `DYYYClearFooterSoon()`：清到东西就再挂一次**下一帧补清**，覆盖"复用后重新设底色"；
+   已经干净则不排队，避免滚动时每帧堆任务。
+4. 同时挂 `layoutSubviews` 与 `didMoveToWindow` 两个时机。
+
+
 ## 3.0.2-13（接管页码换算，2026-12-30）
 
 基线：3.0.2-12。真机探针（`DYYY 3.0.2-12 build`）在减速中抓到：
