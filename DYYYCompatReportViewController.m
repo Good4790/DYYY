@@ -1,5 +1,6 @@
 #import "DYYYCompatReportViewController.h"
 #import "DYYYCompat.h"
+#import "DYYYViewHider.h"
 
 @interface DYYYCompatReportViewController () <UITableViewDataSource, UITableViewDelegate>
 @property(nonatomic, strong) UITableView *tableView;
@@ -7,6 +8,7 @@
 @property(nonatomic, copy) NSArray<NSString *> *missingHook;
 @property(nonatomic, copy) NSArray<NSString *> *missingRuntime;
 @property(nonatomic, copy) NSDictionary<NSString *, NSString *> *aliases;
+@property(nonatomic, copy) NSArray<NSDictionary<NSString *, NSString *> *> *hiders;
 @end
 
 @implementation DYYYCompatReportViewController
@@ -82,6 +84,7 @@
     self.missingHook = [DYYYCompat missingHookClasses];
     self.missingRuntime = [DYYYCompat missingRuntimeClasses];
     self.aliases = [DYYYCompat aliasMappings];
+    self.hiders = [DYYYViewHider report];
     [self.tableView reloadData];
     [self updateSummary];
 }
@@ -132,7 +135,7 @@
 #pragma mark - UITableView
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
-    return 3;
+    return 4;
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
@@ -142,7 +145,10 @@
     if (section == 1) {
         return [NSString stringWithFormat:@"缺失的运行时引用类（%lu）", (unsigned long)self.missingRuntime.count];
     }
-    return [NSString stringWithFormat:@"别名兜底命中（%lu）", (unsigned long)self.aliases.count];
+    if (section == 2) {
+        return [NSString stringWithFormat:@"别名兜底命中（%lu）", (unsigned long)self.aliases.count];
+    }
+    return [NSString stringWithFormat:@"版本自适应绑定（%lu）", (unsigned long)self.hiders.count];
 }
 
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
@@ -152,7 +158,10 @@
     if (section == 1) {
         return @"这类只在 NSClassFromString / objc_getClass / %c() 里出现，缺失通常意味着某条分支在当前版本走不到。";
     }
-    return @"这些类名在当前抖音版本里已经取不到原名，加固层按\"同名类\"自动改指到了实际类上；如仍失效，说明不只改了模块前缀。";
+    if (section == 2) {
+        return @"这些类名在当前抖音版本里已经取不到原名，加固层按\"同名类\"自动改指到了实际类上；如仍失效，说明不只改了模块前缀。";
+    }
+    return @"老类被删除后，按候选表在运行时改挂到同功能的新类上；只有「是 UIView 子类且自己实现 layoutSubviews」的候选才会挂，避免污染父类。标为「-」的表示当前版本还没有可用替代。";
 }
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -162,7 +171,10 @@
     if (section == 1) {
         return self.missingRuntime.count == 0 ? 1 : self.missingRuntime.count;
     }
-    return self.aliases.count == 0 ? 1 : self.aliases.count;
+    if (section == 2) {
+        return self.aliases.count == 0 ? 1 : self.aliases.count;
+    }
+    return self.hiders.count == 0 ? 1 : self.hiders.count;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
@@ -173,6 +185,27 @@
         cell.textLabel.adjustsFontSizeToFitWidth = YES;
         cell.textLabel.minimumScaleFactor = 0.7;
         cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
+    }
+
+    if (indexPath.section == 3) {
+        if (self.hiders.count == 0) {
+            cell.textLabel.text = @"（无）";
+            cell.detailTextLabel.text = @"没有登记自适应项";
+            cell.selectionStyle = UITableViewCellSelectionStyleNone;
+            return cell;
+        }
+        NSDictionary<NSString *, NSString *> *item = self.hiders[indexPath.row];
+        NSString *bound = item[@"class"];
+        cell.textLabel.text = item[@"tag"];
+        if ([bound isEqualToString:@"-"]) {
+            cell.textLabel.textColor = [UIColor secondaryLabelColor];
+            cell.detailTextLabel.text = @"当前版本无可挂载替代";
+        } else {
+            cell.textLabel.textColor = [UIColor labelColor];
+            cell.detailTextLabel.text = [NSString stringWithFormat:@"→ %@", bound];
+        }
+        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
+        return cell;
     }
 
     if (indexPath.section == 2) {
@@ -210,6 +243,15 @@
 
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
+    if (indexPath.section == 3) {
+        if (self.hiders.count == 0) {
+            return;
+        }
+        NSDictionary<NSString *, NSString *> *item = self.hiders[indexPath.row];
+        UIPasteboard.generalPasteboard.string =
+            [NSString stringWithFormat:@"%@ -> %@", item[@"tag"], item[@"class"]];
+        return;
+    }
     if (indexPath.section == 2) {
         NSString *requested = [self.aliases.allKeys sortedArrayUsingSelector:@selector(compare:)][indexPath.row];
         UIPasteboard.generalPasteboard.string = [NSString stringWithFormat:@"%@ -> %@", requested, self.aliases[requested]];

@@ -27,6 +27,7 @@
 #import "DYYYSettingViewController.h"
 #import "DYYYToast.h"
 #import "DYYYUtils.h"
+#import "DYYYViewHider.h"
 
 static CGFloat gStartY = 0.0;
 static CGFloat gStartVal = 0.0;
@@ -9279,9 +9280,114 @@ static void findTargetViewInView(UIView *view) {
     }
 }
 
+// ---------------------------------------------------------------------------
+// 41.7.0 自适应：一批装饰视图类在新版被改名/删除，%hook 变成死代码。
+// 这里按候选表在运行时挑「是 UIView 子类 + 自己实现 layoutSubviews」的类挂上去，
+// 只影响该视图自身，不碰父类；绑定结果写进「兼容性自检」报告。
+// ---------------------------------------------------------------------------
+static void DYYYInstallAdaptiveHiders(void) {
+    // 头像气泡（原 AFDSkylightCellBubble）
+    [DYYYViewHider installWithTag:@"隐藏好友头像气泡"
+                       candidates:@[ @"AFDSkylightCellBubble", @"AFDSkylightStory25BubbleInfo" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHideAvatarBubble")) {
+                                 [view removeFromSuperview];
+                             }
+                           }];
+
+    // 文案区垂直偏移（原 AWEPlayInteractionDescriptionScrollView）
+    [DYYYViewHider installWithTag:@"文案区垂直偏移"
+                       candidates:@[ @"AWEPlayInteractionDescriptionScrollView", @"AWEPlayInteractionDescriptionInnerTagView" ]
+                           action:^(UIView *view) {
+                             view.transform = CGAffineTransformIdentity;
+                             NSString *offsetValue =
+                                 [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDescriptionVerticalOffset"];
+                             CGFloat offset = offsetValue.length > 0 ? [offsetValue floatValue] : 0;
+                             if (offset == 0) {
+                                 return;
+                             }
+                             UIView *grandParent = view.superview.superview;
+                             if (grandParent) {
+                                 grandParent.transform = CGAffineTransformMakeTranslation(0, offset);
+                             }
+                           }];
+
+    // 强提醒分享内容（原 AWEPlayInteractionStrongifyShareContentView）
+    [DYYYViewHider installWithTag:@"隐藏强提醒分享卡片"
+                       candidates:@[ @"AWEPlayInteractionStrongifyShareContentView",
+                                     @"AWEPlayInteractionStrongifyShareVideoToIMComponent" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHideShareContentView")) {
+                                 view.hidden = YES;
+                             }
+                           }];
+
+    // 播放页渐变遮罩（原 AWEPlayInteractionElementMaskView）
+    [DYYYViewHider installWithTag:@"隐藏底部渐变遮罩"
+                       candidates:@[ @"AWEPlayInteractionElementMaskView", @"AWEPlayInteractionElementContainer" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHideGradient")) {
+                                 view.hidden = YES;
+                             }
+                           }];
+
+    // 直播榜单入口（原 IESLiveDynamicRankListEntranceView）
+    [DYYYViewHider installWithTag:@"隐藏直播榜单入口"
+                       candidates:@[ @"IESLiveDynamicRankListEntranceView",
+                                     @"IESLiveECDynamicRankListEntranceView",
+                                     @"IESLiveLifeDynamicRankListEntranceView" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHideLiveDetail")) {
+                                 view.hidden = YES;
+                             }
+                           }];
+
+    // 直播商品购买氛围（原 AWEPOILivePurchaseAtmosphereView）
+    [DYYYViewHider installWithTag:@"隐藏直播带货弹层"
+                       candidates:@[ @"AWEPOILivePurchaseAtmosphereView",
+                                     @"IESLLLivePurchaseAtmosphereView",
+                                     @"AWELiveShelfGXAtmosphereView" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHideLiveGoodsMsg")) {
+                                 view.hidden = YES;
+                             }
+                           }];
+
+    // 直播进房动效（原 IESLiveDynamicUserEnterView）
+    [DYYYViewHider installWithTag:@"隐藏直播进房动效"
+                       candidates:@[ @"IESLiveDynamicUserEnterView",
+                                     @"IESLiveConsumeUserEnterView",
+                                     @"IESLiveUserEnterBaseView" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHideLivePopup")) {
+                                 view.hidden = YES;
+                             }
+                           }];
+
+    // 激励挂件（极速版命名空间在正式版不存在，退到主版同名类）
+    [DYYYViewHider installWithTag:@"隐藏激励挂件"
+                       candidates:@[ @"AWEIncentiveSwiftImplDOUYINLite.IncentivePendantContainerView",
+                                     @"_TtC21AWEIncentiveSwiftImpl20PendantContainerView",
+                                     @"AWEIncentiveSwiftImpl.PendantContainerView" ]
+                           action:^(UIView *view) {
+                             if (DYYYGetBool(@"DYYYHidePendantGroup")) {
+                                 [view removeFromSuperview];
+                             }
+                           }];
+
+    // 以下是「挂载点不是 layoutSubviews」的项，本轮不自动适配，只在报告里标注
+    [DYYYViewHider registerUnsupportedTag:@"弹幕显示开关" candidates:@[ @"XIGDanmakuPlayerView" ]];
+    [DYYYViewHider registerUnsupportedTag:@"暂停页联想词" candidates:@[ @"AWEFeedPauseRelatedWordComponent" ]];
+    [DYYYViewHider registerUnsupportedTag:@"开屏广告配件" candidates:@[ @"AWEAwesomeSplashFeedCellOldAccessoryView" ]];
+    [DYYYViewHider registerUnsupportedTag:@"招财猫 Banner" candidates:@[ @"AWELuckyCatBannerView" ]];
+    [DYYYViewHider registerUnsupportedTag:@"评论输入框背景" candidates:@[ @"CommentInputContainerView" ]];
+}
+
 %ctor {
     // 加固：启动时后台扫描一遍全部依赖类，缺失清单在设置页「兼容性自检」可见
     [DYYYCompat runScanIfNeeded];
+    // 41.7.0 自适应挂载：候选类运行时校验后挂载，结果见「兼容性自检」第四段
+    DYYYInstallAdaptiveHiders();
 
     Class interactionBaseLabelClass = DYYYClass(@"AWECommentSwiftBizUI.CommentInteractionBaseLabel");
     if (interactionBaseLabelClass) {

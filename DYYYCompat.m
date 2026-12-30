@@ -1,4 +1,5 @@
 #import "DYYYCompat.h"
+#import "DYYYViewHider.h"
 #import "DYYYCompatManifest.h"
 #import <objc/runtime.h>
 
@@ -316,6 +317,21 @@ static BOOL DYYYNameMatches(NSString *requested, Class cls) {
     } else {
         for (NSString *key in [aliases.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
             [text appendFormat:@"- %@ -> %@\n", key, aliases[key]];
+        }
+    }
+
+    NSArray<NSDictionary<NSString *, NSString *> *> *hiders = [DYYYViewHider report];
+    [text appendFormat:@"\n四、版本自适应绑定（%lu 项）\n", (unsigned long)hiders.count];
+    if (hiders.count == 0) {
+        [text appendString:@"（无）\n"];
+    } else {
+        for (NSDictionary<NSString *, NSString *> *item in hiders) {
+            NSString *bound = item[@"class"];
+            if ([bound isEqualToString:@"-"]) {
+                [text appendFormat:@"- %@：当前版本无可挂载替代（功能暂不可用）\n", item[@"tag"]];
+            } else {
+                [text appendFormat:@"- %@ -> %@\n", item[@"tag"], bound];
+            }
         }
     }
     return text;
