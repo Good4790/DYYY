@@ -9387,7 +9387,12 @@ static void DYYYInstallAdaptiveHiders(void) {
     // 加固：启动时后台扫描一遍全部依赖类，缺失清单在设置页「兼容性自检」可见
     [DYYYCompat runScanIfNeeded];
     // 41.7.0 自适应挂载：候选类运行时校验后挂载，结果见「兼容性自检」第四段
-    DYYYInstallAdaptiveHiders();
+    // 必须延后到启动完成：%ctor 还在 dyld 初始化栈里，此刻取类会触发 +initialize，
+    // 与主线程启动流程互相等待，实测会直接吃 20s 启动看门狗（0x8BADF00D）。
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.0 * NSEC_PER_SEC)),
+                   dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
+                     DYYYInstallAdaptiveHiders();
+                   });
 
     Class interactionBaseLabelClass = DYYYClass(@"AWECommentSwiftBizUI.CommentInteractionBaseLabel");
     if (interactionBaseLabelClass) {

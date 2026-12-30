@@ -1,5 +1,42 @@
 # CHANGELOG
 
+## 3.0.2-3（修复启动看门狗，2026-12-30）
+
+基线：3.0.2-2。用户真机（iPhone 14 Pro / iOS 16.1.2 / 抖音 41.7.0）装上 3.0.2-2 后启动被系统杀掉。
+
+### 崩溃特征
+
+```
+Exception: EXC_CRASH (SIGKILL)  code 0x8BADF00D
+Reason: process-launch watchdog transgression: 20.00 seconds
+Culprit: DYYY.dylib
+Thread 0: __psynch_cvwait → WAITING_FOR_ANOTHER_THREAD_TO_FINISH_CALLING_+initialize
+          → realizeAllClasses() → objc_getClassList
+          → DYYY.dylib (dispatch_once) → %ctor → dyld initializer
+```
+
+### 根因
+
+`DYYYCompat` 的类名兜底索引用 `objc_getClassList(NULL, 0)` 建，而这个 API 会调 `realizeAllClasses()`，
+把进程内所有未实化的类一次性初始化（含 Swift / CoreAudioKit 这类带慢 `+initialize` 的）。
+它被 `%ctor`(dyld 初始化栈内) → `resolveClass:` → `dispatch_once` 触发：
+主线程在启动阶段就被这条链拖住，同时别的线程还在跑 `+initialize`，两边互等，20 秒后看门狗 SIGKILL。
+3.0.2-2 新加的 `DYYYInstallAdaptiveHiders()` 在 `%ctor` 里同步调 `resolveClass:`，正好踩中这条链。
+
+### 修复
+
+1. **索引改用 `objc_copyClassNamesForImage`**（按 image 枚举类名，只读字符串、不初始化类），
+   索引里只存「名字 → 真实名字」，真正取类时才 `objc_getClass` 单个按需实化。
+   产物已复核：`objc_getClassList` 引用为 0。
+2. **自适应挂载延后 1 秒到后台队列**（`QOS_CLASS_UTILITY`）执行，不在 dyld 初始化栈内取类、也不占主线程。
+3. **兼容扫描延后 3 秒**再跑，避免启动关键路径上和 `+initialize` 抢锁。
+
+### 构建
+
+`REV=3 bash tools/build_deb.sh` → `packages/com.huami.dyyy_3.0.2-3_iphoneos-arm64e.deb`（569 KB，universal arm64+arm64e，ldid 已签名）
+
+---
+
 ## 3.0.2-2（41.7.0 适配版，2026-12-30）
 
 基线：3.0.2-1。版本号继续沿用 3.0.2，deb 走 `-2` 修订号。

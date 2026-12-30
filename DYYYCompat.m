@@ -2,6 +2,7 @@
 #import "DYYYViewHider.h"
 #import "DYYYCompatManifest.h"
 #import <objc/runtime.h>
+#import <mach-o/dyld.h>
 
 static NSString *const kCompatSummaryKey = @"DYYYCompatSummary";
 static NSString *const kCompatMissingHookKey = @"DYYYCompatMissingHookClasses";
@@ -10,7 +11,7 @@ static NSString *const kCompatScanTimeKey = @"DYYYCompatScanTime";
 
 NSString *const DYYYCompatScanFinishedNotification = @"DYYYCompatScanFinishedNotification";
 
-static NSMutableDictionary<NSString *, Class> *sClassIndex = nil;
+static NSMutableDictionary<NSString *, NSString *> *sClassIndex = nil;
 static NSMutableArray<NSString *> *sMissingHook = nil;
 static NSMutableArray<NSString *> *sMissingRuntime = nil;
 static NSInteger sFoundHook = -1;
@@ -22,44 +23,57 @@ static dispatch_queue_t sScanQueue = nil;
 
 #pragma mark - 类索引
 
-/// 一次性建立「全名 / 去模块前缀的简单名」→ Class 的索引。
-/// 抖音进程内类数量在几万级，扫一遍是毫秒级，且只在需要兜底时建立。
+/// 一次性建立「全名 / 去模块前缀的简单名」→ 真实类名 的索引。
+/// 关键：绝对不能用 objc_getClassList —— 它会触发 realizeAllClasses()，
+/// 把全进程未实化类（含 Swift/CoreAudioKit 这类带慢 +initialize 的类）一次性初始化，
+/// 在 %ctor（dyld 初始化栈内）调用会直接把启动拖过 20s 看门狗（0x8BADF00D，实测 iPhone 14 Pro / iOS 16.1.2）。
+/// objc_copyClassNamesForImage 只读类名字符串、不初始化类，循环结束再用 objc_getClass 按需取单个类。
 static void DYYYBuildClassIndex(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
       sClassIndex = [NSMutableDictionary dictionary];
-      int count = objc_getClassList(NULL, 0);
-      if (count <= 0) {
-          return;
-      }
-      Class *classes = (Class *)malloc(sizeof(Class) * (size_t)count);
-      if (!classes) {
-          return;
-      }
-      count = objc_getClassList(classes, count);
-      for (int i = 0; i < count; i++) {
-          const char *rawName = class_getName(classes[i]);
-          if (!rawName) {
+      uint32_t imageCount = _dyld_image_count();
+      for (uint32_t i = 0; i < imageCount; i++) {
+          const char *imageName = _dyld_get_image_name(i);
+          if (!imageName) {
               continue;
           }
-          NSString *fullName = @(rawName);
-          if (fullName.length == 0 || sClassIndex[fullName]) {
+          unsigned int count = 0;
+          const char **names = objc_copyClassNamesForImage(imageName, &count);
+          if (!names) {
               continue;
           }
-          sClassIndex[fullName] = classes[i];
-          // Swift 类名形如 "AWECommentPanelListSwiftImpl.CommentBaseFooterView"，
-          // 额外按简单名建一条，便于模块改名后仍能挑起同一个类。
-          NSRange dot = [fullName rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
-                                                  options:NSBackwardsSearch];
-          if (dot.location != NSNotFound) {
-              NSString *simpleName = [fullName substringFromIndex:dot.location + 1];
-              if (simpleName.length > 0 && !sClassIndex[simpleName]) {
-                  sClassIndex[simpleName] = classes[i];
+          for (unsigned int k = 0; k < count; k++) {
+              const char *rawName = names[k];
+              if (!rawName) {
+                  continue;
+              }
+              NSString *fullName = @(rawName);
+              if (fullName.length == 0 || sClassIndex[fullName]) {
+                  continue;
+              }
+              sClassIndex[fullName] = fullName;
+              NSRange dot = [fullName rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@"."]
+                                                      options:NSBackwardsSearch];
+              if (dot.location != NSNotFound) {
+                  NSString *simpleName = [fullName substringFromIndex:dot.location + 1];
+                  if (simpleName.length > 0 && !sClassIndex[simpleName]) {
+                      sClassIndex[simpleName] = fullName;
+                  }
               }
           }
+          free(names);
       }
-      free(classes);
     });
+}
+
+/// 索引里存的是名字，取类时才实化这一个类
+static Class DYYYClassFromIndex(NSString *key) {
+    NSString *realName = sClassIndex[key];
+    if (realName.length == 0) {
+        return Nil;
+    }
+    return objc_getClass(realName.UTF8String);
 }
 
 /// 兜底命中必须同名（全名一致，或以 ".简单名" 结尾），避免不同模块里同名类被误挂
@@ -86,7 +100,7 @@ static BOOL DYYYNameMatches(NSString *requested, Class cls) {
         return cls;
     }
     DYYYBuildClassIndex();
-    cls = sClassIndex[className];
+    cls = DYYYClassFromIndex(className);
     if (DYYYNameMatches(className, cls)) {
         if (!sAliases) {
             sAliases = [NSMutableDictionary dictionary];
@@ -111,7 +125,7 @@ static BOOL DYYYNameMatches(NSString *requested, Class cls) {
             }
             return exact;
         }
-        Class fuzzy = sClassIndex[simpleName];
+        Class fuzzy = DYYYClassFromIndex(simpleName);
         if (DYYYNameMatches(className, fuzzy)) {
             if (!sAliases) {
                 sAliases = [NSMutableDictionary dictionary];
@@ -215,8 +229,12 @@ static BOOL DYYYNameMatches(NSString *requested, Class cls) {
       if (!sScanQueue) {
           sScanQueue = dispatch_queue_create("com.dyyy.compat.scan", DISPATCH_QUEUE_SERIAL);
       }
-      dispatch_async(sScanQueue, ^{
-        [DYYYCompat performScan];
+      // 延后到启动完成后再扫：%ctor 还跑在 dyld 初始化栈里，
+      // 此时去 objc_getClass 一大批类会触发它们的 +initialize，和主线程的启动流程互相等，同样会吃看门狗。
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(3.0 * NSEC_PER_SEC)), sScanQueue, ^{
+        if (!sScanned) {
+            [DYYYCompat performScan];
+        }
       });
     });
 }

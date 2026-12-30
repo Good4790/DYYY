@@ -28,6 +28,12 @@
 实测统计：hook 类 275 个命中 261，13 个类在 41.7.0 已不存在；hook 方法 498 个里只有 7 个真缺失。
 详细清单见 `docs/41.7.0-适配分析.md`、diff 数据见 `docs/41.7.0-diff.json`。
 
+### 启动看门狗的坑（3.0.2-3 已修）
+
+`objc_getClassList` 会触发 `realizeAllClasses()`，把全进程类一次性 `+initialize`。在 `%ctor`（dyld 初始化栈内）
+调用它，实测在 iPhone 14 Pro / iOS 16.1.2 + 抖音 41.7.0 上直接把启动拖过 20 秒看门狗（0x8BADF00D，culprit 指向 DYYY.dylib）。
+现在类名索引改用 `objc_copyClassNamesForImage`（只读名字不实化），取类时才 `objc_getClass`；自适应挂载延后 1 秒走后台队列。
+
 ## 加固版（3.0.2-1）
 
 在 3.0.2 基础上加了一层「兼容性自检」，不改任何既有功能的默认行为：
