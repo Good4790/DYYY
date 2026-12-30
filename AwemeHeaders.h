@@ -10,11 +10,29 @@ FOUNDATION_EXPORT void DYYYNSLog(NSString *format, ...) NS_FORMAT_FUNCTION(1, 2)
 #define NSLog(...) DYYYNSLog(__VA_ARGS__)
 #endif
 
-// 获取指定类型设置
-#define DYYYGetBool(key) [[NSUserDefaults standardUserDefaults] boolForKey:key]
-#define DYYYGetFloat(key) [[NSUserDefaults standardUserDefaults] floatForKey:key]
-#define DYYYGetInteger(key) [[NSUserDefaults standardUserDefaults] integerForKey:key]
-#define DYYYGetString(key) [[NSUserDefaults standardUserDefaults] stringForKey:key]
+// 设置读取（带缓存）
+// 原写法每次都走 [[NSUserDefaults standardUserDefaults] boolForKey:]，而全项目有 370 处调用，
+// 其中不少挂在 layoutSubviews / setContentOffset / setFrame 这类每帧路径上，
+// 白白占用主线程（真机上表现为滑动发涩，严重时进 watchdog）。
+// 现在统一走一次内存快照：命中只是一次 NSDictionary 查找；快照 1 秒过期，
+// 并监听 NSUserDefaultsDidChangeNotification 立刻失效，所以改开关依然是即时生效。
+#ifdef __cplusplus
+extern "C" {
+#endif
+BOOL DYYYReadBoolSetting(NSString *key);
+float DYYYReadFloatSetting(NSString *key);
+NSInteger DYYYReadIntegerSetting(NSString *key);
+NSString *_Nullable DYYYReadStringSetting(NSString *key);
+id _Nullable DYYYReadSettingObject(NSString *key);
+void DYYYInvalidateSettingsCache(void);
+#ifdef __cplusplus
+}
+#endif
+
+#define DYYYGetBool(key) DYYYReadBoolSetting(key)
+#define DYYYGetFloat(key) DYYYReadFloatSetting(key)
+#define DYYYGetInteger(key) DYYYReadIntegerSetting(key)
+#define DYYYGetString(key) DYYYReadStringSetting(key)
 #define DYYY_IGNORE_GLOBAL_ALPHA_TAG 114514
 
 typedef NS_ENUM(NSInteger, MediaType) { MediaTypeVideo, MediaTypeImage, MediaTypeAudio, MediaTypeHeic };

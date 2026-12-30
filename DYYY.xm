@@ -4429,20 +4429,20 @@ static NSHashTable *processedParentViews = nil;
 %hook AWELiveSkylightViewModel
 
 - (id)dataSource {
-	BOOL DYYYHideConcernCapsuleView = DYYYGetBool(@"DYYYHideConcernCapsuleView");
-	if (DYYYHideConcernCapsuleView) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideConcernCapsuleView = DYYYGetBool(@"DYYYHideConcernCapsuleView");
+    if (DYYYHideConcernCapsuleView) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setDataSource:(id)dataSource {
-	BOOL DYYYHideConcernCapsuleView = DYYYGetBool(@"DYYYHideConcernCapsuleView");
-	if (DYYYHideConcernCapsuleView) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideConcernCapsuleView = DYYYGetBool(@"DYYYHideConcernCapsuleView");
+    if (DYYYHideConcernCapsuleView) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -4495,19 +4495,19 @@ static NSHashTable *processedParentViews = nil;
 // 屏蔽模板按钮组件（底部互动）- hook button 方法返回 nil
 %hook AWEPlayInteractionTemplateButton
 - (id)button {
-	BOOL DYYYHideBottomInteraction = DYYYGetBool(@"DYYYHideBottomInteraction");
-	if (DYYYHideBottomInteraction) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideBottomInteraction = DYYYGetBool(@"DYYYHideBottomInteraction");
+    if (DYYYHideBottomInteraction) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setButton:(id)button {
-	BOOL DYYYHideBottomInteraction = DYYYGetBool(@"DYYYHideBottomInteraction");
-	if (DYYYHideBottomInteraction) {
-		return;  // 不设置按钮
-	}
-	%orig;
+    BOOL DYYYHideBottomInteraction = DYYYGetBool(@"DYYYHideBottomInteraction");
+    if (DYYYHideBottomInteraction) {
+        return;  // 不设置按钮
+    }
+    %orig;
 }
 %end
 
@@ -5321,11 +5321,11 @@ static NSHashTable *processedParentViews = nil;
 }
 
 - (void)setEcommerceBelowLabel:(id)label {
-	if (DYYYGetBool(@"DYYYHideHisShop")) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    if (DYYYGetBool(@"DYYYHideHisShop")) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (void)setDescriptionString:(NSString *)desc {
@@ -5379,297 +5379,297 @@ static NSHashTable *processedParentViews = nil;
 
 //屏蔽章节要点数据
 - (NSArray *)chapterList {
-	BOOL hideChapterList = DYYYGetBool(@"DYYYHideChapterProgress");
-	if (hideChapterList) {
-		return @[]; // 返回空数组
-	}
-	return %orig;
+    BOOL hideChapterList = DYYYGetBool(@"DYYYHideChapterProgress");
+    if (hideChapterList) {
+        return @[]; // 返回空数组
+    }
+    return %orig;
 }
 
 // 屏蔽共创数据
 - (id)acceptedCoCreators {
-	BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
-	if (DYYYHideGongChuang) {
-		return @[]; // 永远为空
-	}
-	return %orig;
+    BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
+    if (DYYYHideGongChuang) {
+        return @[]; // 永远为空
+    }
+    return %orig;
 }
 
 - (id)unAcceptedCoCreators {
-	BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
-	if (DYYYHideGongChuang) {
-		return @[];
-	}
-	return %orig;
+    BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
+    if (DYYYHideGongChuang) {
+        return @[];
+    }
+    return %orig;
 }
 
 - (NSInteger)acceptedCoCreatorsNums {
-	BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
-	if (DYYYHideGongChuang) {
-		return 0;
-	}
-	return %orig;
+    BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
+    if (DYYYHideGongChuang) {
+        return 0;
+    }
+    return %orig;
 }
 
 - (id)awe_coCreatorPoster {
-	BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
-	if (DYYYHideGongChuang) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
+    if (DYYYHideGongChuang) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (id)awe_coCreatorFromAuthor {
-	BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
-	if (DYYYHideGongChuang) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
+    if (DYYYHideGongChuang) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (id)awe_userModelWithCoCreator:(id)creator {
-	BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
-	if (DYYYHideGongChuang) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideGongChuang = DYYYGetBool(@"DYYYHideGongChuang");
+    if (DYYYHideGongChuang) {
+        return nil;
+    }
+    return %orig;
 }
 
 
 // 屏蔽相关视频推荐
 - (id)relatedVideoExtra {
-	BOOL DYYYHideBottomRelated = DYYYGetBool(@"DYYYHideBottomRelated");
-	if (DYYYHideBottomRelated) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideBottomRelated = DYYYGetBool(@"DYYYHideBottomRelated");
+    if (DYYYHideBottomRelated) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (id)relatedVideo {
-	BOOL DYYYHideBottomRelated = DYYYGetBool(@"DYYYHideBottomRelated");
-	if (DYYYHideBottomRelated) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideBottomRelated = DYYYGetBool(@"DYYYHideBottomRelated");
+    if (DYYYHideBottomRelated) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (id)playletRelatedVideoInfoModel {
-	BOOL DYYYHideBottomRelated = DYYYGetBool(@"DYYYHideBottomRelated");
-	if (DYYYHideBottomRelated) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideBottomRelated = DYYYGetBool(@"DYYYHideBottomRelated");
+    if (DYYYHideBottomRelated) {
+        return nil;
+    }
+    return %orig;
 }
 
 // 屏蔽评论搜索锚点
 - (id)commonSearchAnchor {
-	BOOL DYYYHideCommentLongPressSearch = DYYYGetBool(@"DYYYHideCommentLongPressSearch");
-	if (DYYYHideCommentLongPressSearch) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideCommentLongPressSearch = DYYYGetBool(@"DYYYHideCommentLongPressSearch");
+    if (DYYYHideCommentLongPressSearch) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setCommonSearchAnchor:(id)arg {
-	BOOL DYYYHideCommentLongPressSearch = DYYYGetBool(@"DYYYHideCommentLongPressSearch");
-	if (DYYYHideCommentLongPressSearch) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideCommentLongPressSearch = DYYYGetBool(@"DYYYHideCommentLongPressSearch");
+    if (DYYYHideCommentLongPressSearch) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 // 屏蔽汽水音乐锚点
 - (id)relatedMusicAnchor {
-	BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
-	if (DYYYHideQuqishuiting) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
+    if (DYYYHideQuqishuiting) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setRelatedMusicAnchor:(id)anchor {
-	BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
-	if (DYYYHideQuqishuiting) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
+    if (DYYYHideQuqishuiting) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 // 屏蔽底栏热点
 - (id)hotSpotRawData {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setHotSpotRawData:(id)data {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (id)hotSpotListModel {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setHotSpotListModel:(id)model {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (NSString *)templateBarsString {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @"";
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @"";
+    }
+    return %orig;
 }
 
 - (void)setTemplateBarsString:(NSString *)string {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		%orig(@"");
-		return;
-	}
-	%orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        %orig(@"");
+        return;
+    }
+    %orig;
 }
 
 // 屏蔽底部合集（只对推荐页生效）
 - (id)mixInfo {
-	BOOL DYYYHideTemplateVideo = DYYYGetBool(@"DYYYHideTemplateVideo");
-	if (DYYYHideTemplateVideo && [self.referString isEqualToString:@"homepage_hot"]) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideTemplateVideo = DYYYGetBool(@"DYYYHideTemplateVideo");
+    if (DYYYHideTemplateVideo && [self.referString isEqualToString:@"homepage_hot"]) {
+        return nil;
+    }
+    return %orig;
 }
 
 // 屏蔽短剧信息（复用屏蔽合集开关，只对推荐页生效）
 - (id)playletInfoModel {
-	BOOL DYYYHideTemplatePlaylet = DYYYGetBool(@"DYYYHideTemplatePlaylet");
-	if (DYYYHideTemplatePlaylet && [self.referString isEqualToString:@"homepage_hot"]) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideTemplatePlaylet = DYYYGetBool(@"DYYYHideTemplatePlaylet");
+    if (DYYYHideTemplatePlaylet && [self.referString isEqualToString:@"homepage_hot"]) {
+        return nil;
+    }
+    return %orig;
 }
 
 // 屏蔽锚点信息
 - (id)anchorInfo {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setAnchorInfo:(id)info {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (id)localLifeAnchorInfo {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setLocalLifeAnchorInfo:(id)info {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (id)nearbyFeedDualAnchorInfo {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setNearbyFeedDualAnchorInfo:(id)info {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (id)minorAnchorInfo {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setMinorAnchorInfo:(id)info {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 // 屏蔽通用锚点（合并到锚点信息）
 - (id)commonAnchor {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) { 
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) { 
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setCommonAnchor:(id)anchor {
-	BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
-	if (DYYYHideFeedAnchorContainer) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideFeedAnchorContainer = DYYYGetBool(@"DYYYHideFeedAnchorContainer");
+    if (DYYYHideFeedAnchorContainer) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 // 屏蔽作者声明及风险提示
 - (id)riskInfoModel {
-	BOOL DYYYHideAntiAddictedNotice = DYYYGetBool(@"DYYYHideAntiAddictedNotice");
-	if (DYYYHideAntiAddictedNotice) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideAntiAddictedNotice = DYYYGetBool(@"DYYYHideAntiAddictedNotice");
+    if (DYYYHideAntiAddictedNotice) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setRiskInfoModel:(id)model {
-	BOOL DYYYHideAntiAddictedNotice = DYYYGetBool(@"DYYYHideAntiAddictedNotice");
-	if (DYYYHideAntiAddictedNotice) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideAntiAddictedNotice = DYYYGetBool(@"DYYYHideAntiAddictedNotice");
+    if (DYYYHideAntiAddictedNotice) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5681,11 +5681,11 @@ static NSHashTable *processedParentViews = nil;
 %hook AWEUserModel
 
 - (NSNumber *)roomID {
-	BOOL DYYYHideAvatarLive = DYYYGetBool(@"DYYYHideAvatarLive");
-	if (DYYYHideAvatarLive) {
-		return @(0);
-	}
-	return %orig;
+    BOOL DYYYHideAvatarLive = DYYYGetBool(@"DYYYHideAvatarLive");
+    if (DYYYHideAvatarLive) {
+        return @(0);
+    }
+    return %orig;
 }
 
 %end
@@ -5695,20 +5695,20 @@ static NSHashTable *processedParentViews = nil;
 %hook AWEUserModel
 
 - (id)storyRing {
-	BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
-	if (DYYYHideAvatarRing) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
+    if (DYYYHideAvatarRing) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setStoryRing:(id)ring {
-	BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
-	if (DYYYHideAvatarRing) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
+    if (DYYYHideAvatarRing) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5716,20 +5716,20 @@ static NSHashTable *processedParentViews = nil;
 %hook AWECodeGenStoryRingInfoModel
 
 - (NSArray *)storyRingsModelArray {
-	BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
-	if (DYYYHideAvatarRing) {
-		return @[];
-	}
-	return %orig;
+    BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
+    if (DYYYHideAvatarRing) {
+        return @[];
+    }
+    return %orig;
 }
 
 - (void)setStoryRingsModelArray:(NSArray *)array {
-	BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
-	if (DYYYHideAvatarRing) {
-		%orig(@[]);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideAvatarRing = DYYYGetBool(@"DYYYHideAvatarRing");
+    if (DYYYHideAvatarRing) {
+        %orig(@[]);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5738,36 +5738,36 @@ static NSHashTable *processedParentViews = nil;
 %hook AWEInteractionHashtagStickerModel
 
 - (id)hashtagInfo {
-	BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
-	if (DYYYHideChallengeStickers) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
+    if (DYYYHideChallengeStickers) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setHashtagInfo:(id)info {
-	BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
-	if (DYYYHideChallengeStickers) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
+    if (DYYYHideChallengeStickers) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 - (id)hashtagId {
-	BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
-	if (DYYYHideChallengeStickers) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
+    if (DYYYHideChallengeStickers) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (id)hashtagName {
-	BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
-	if (DYYYHideChallengeStickers) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideChallengeStickers = DYYYGetBool(@"DYYYHideChallengeStickers");
+    if (DYYYHideChallengeStickers) {
+        return nil;
+    }
+    return %orig;
 }
 
 %end
@@ -5776,18 +5776,18 @@ static NSHashTable *processedParentViews = nil;
 %hook AWEInteractionEditTagStickerModel
 
 - (id)editTagInfo {
-	if (DYYYGetBool(@"DYYYHideEditTag")) {
-		return nil;
-	}
-	return %orig;
+    if (DYYYGetBool(@"DYYYHideEditTag")) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setEditTagInfo:(id)info {
-	if (DYYYGetBool(@"DYYYHideEditTag")) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    if (DYYYGetBool(@"DYYYHideEditTag")) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5797,83 +5797,83 @@ static NSHashTable *processedParentViews = nil;
 %hook AWEHotSpotListModel
 
 - (BOOL)disableDisplay {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return YES;
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return YES;
+    }
+    return %orig;
 }
 
 - (BOOL)disableDisplayInner {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return YES;
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return YES;
+    }
+    return %orig;
 }
 
 - (NSString *)hotSpotTipTitleHeader {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @"";
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @"";
+    }
+    return %orig;
 }
 
 - (NSString *)hotSpotTipTitle {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @"";
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @"";
+    }
+    return %orig;
 }
 
 - (NSString *)hotSpotTipTitleFooter {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @"";
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @"";
+    }
+    return %orig;
 }
 
 - (NSString *)hotInfoWord {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @"";
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @"";
+    }
+    return %orig;
 }
 
 - (NSString *)i18NTipTitle {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @"";
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @"";
+    }
+    return %orig;
 }
 
 - (NSString *)tipSchema {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (NSDictionary *)extraDictionary {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @{};
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @{};
+    }
+    return %orig;
 }
 
 - (NSDictionary *)relativityExtra {
-	BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
-	if (DYYYHideHotspot) {
-		return @{};
-	}
-	return %orig;
+    BOOL DYYYHideHotspot = DYYYGetBool(@"DYYYHideHotspot");
+    if (DYYYHideHotspot) {
+        return @{};
+    }
+    return %orig;
 }
 
 %end
@@ -5882,18 +5882,18 @@ static NSHashTable *processedParentViews = nil;
 %hook AWETemplateStaticLabelInfoModel
 
 - (NSArray *)containers {
-	if (DYYYGetBool(@"DYYYHideTemplateLabel")) {
-		return @[];
-	}
-	return %orig;
+    if (DYYYGetBool(@"DYYYHideTemplateLabel")) {
+        return @[];
+    }
+    return %orig;
 }
 
 - (void)setContainers:(NSArray *)containers {
-	if (DYYYGetBool(@"DYYYHideTemplateLabel")) {
-		%orig(@[]);
-		return;
-	}
-	%orig;
+    if (DYYYGetBool(@"DYYYHideTemplateLabel")) {
+        %orig(@[]);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5902,11 +5902,11 @@ static NSHashTable *processedParentViews = nil;
 %hook AFDFriendRecommendTagView
 
 - (void)layoutSubviews {
-	if (DYYYGetBool(@"DYYYHideFriendRecommend")) {
-		self.hidden = YES;
-		return;
-	}
-	%orig;
+    if (DYYYGetBool(@"DYYYHideFriendRecommend")) {
+        self.hidden = YES;
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5915,19 +5915,19 @@ static NSHashTable *processedParentViews = nil;
 %hook AWERelatedMusicAnchorModel
 
 - (instancetype)init {
-	BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
-	if (DYYYHideQuqishuiting) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
+    if (DYYYHideQuqishuiting) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (instancetype)initWithDictionary:(id)dict error:(NSError **)error {
-	BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
-	if (DYYYHideQuqishuiting) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
+    if (DYYYHideQuqishuiting) {
+        return nil;
+    }
+    return %orig;
 }
 
 %end
@@ -5936,20 +5936,20 @@ static NSHashTable *processedParentViews = nil;
 %hook AWEMusicExtraModel
 
 - (id)commentTopBarInfo {
-	BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
-	if (DYYYHideQuqishuiting) {
-		return nil;
-	}
-	return %orig;
+    BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
+    if (DYYYHideQuqishuiting) {
+        return nil;
+    }
+    return %orig;
 }
 
 - (void)setCommentTopBarInfo:(id)info {
-	BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
-	if (DYYYHideQuqishuiting) {
-		%orig(nil);
-		return;
-	}
-	%orig;
+    BOOL DYYYHideQuqishuiting = DYYYGetBool(@"DYYYHideQuqishuiting");
+    if (DYYYHideQuqishuiting) {
+        %orig(nil);
+        return;
+    }
+    %orig;
 }
 
 %end
@@ -5959,48 +5959,48 @@ static NSHashTable *processedParentViews = nil;
 %hook TTAdSplashModel
 
 + (id)alloc {
-	if (DYYYGetBool(@"DYYYNoAds")) {
-		return nil;  // 直接返回 nil，阻止对象创建
-	}
-	return %orig;
+    if (DYYYGetBool(@"DYYYNoAds")) {
+        return nil;  // 直接返回 nil，阻止对象创建
+    }
+    return %orig;
 }
 
 %end
 
 %hook AWEOriginalAdModel
 - (instancetype)init {
-	BOOL noAds = DYYYGetBool(@"DYYYNoAds");
-	if (noAds) {
-		return nil;  // 阻止创建，直接返回 nil
-	}
-	return %orig;
+    BOOL noAds = DYYYGetBool(@"DYYYNoAds");
+    if (noAds) {
+        return nil;  // 阻止创建，直接返回 nil
+    }
+    return %orig;
 }
 
 - (instancetype)initWithDictionary:(id)dict error:(NSError **)error {
-	BOOL noAds = DYYYGetBool(@"DYYYNoAds");
-	if (noAds) {
-		return nil;  // 阻止创建，直接返回 nil
-	}
-	return %orig;
+    BOOL noAds = DYYYGetBool(@"DYYYNoAds");
+    if (noAds) {
+        return nil;  // 阻止创建，直接返回 nil
+    }
+    return %orig;
 }
 %end
 
 // 屏蔽 AWEGeneralSearchModel 中的广告卡（强判定）
 %hook AWEGeneralSearchModel
 - (instancetype)initWithDictionary:(id)dict error:(NSError **)error {
-	id orig = %orig;
-	
-	BOOL noAds = DYYYGetBool(@"DYYYNoAds");
-	if (!noAds || !orig) {
-		return orig;
-	}
-	
-	// 强判定：检查是否为广告卡（检查 commonDynamicPatchModel.is_ad == 1）
-	if ([[orig valueForKeyPath:@"commonDynamicPatchModel.is_ad"] integerValue] == 1) {
-		return nil;
-	}
-	
-	return orig;
+    id orig = %orig;
+    
+    BOOL noAds = DYYYGetBool(@"DYYYNoAds");
+    if (!noAds || !orig) {
+        return orig;
+    }
+    
+    // 强判定：检查是否为广告卡（检查 commonDynamicPatchModel.is_ad == 1）
+    if ([[orig valueForKeyPath:@"commonDynamicPatchModel.is_ad"] integerValue] == 1) {
+        return nil;
+    }
+    
+    return orig;
 }
 %end
 
@@ -6009,12 +6009,12 @@ static NSHashTable *processedParentViews = nil;
 
 // 在方法入口处添加控制逻辑
 - (id)ddExtraView {
-	if (DYYYGetBool(@"DYYYNoAds")) {
-		return NULL; // 返回空视图
-	}
+    if (DYYYGetBool(@"DYYYNoAds")) {
+        return NULL; // 返回空视图
+    }
 
-	// 正常模式调用原始方法
-	return %orig;
+    // 正常模式调用原始方法
+    return %orig;
 }
 
 %end
@@ -6022,20 +6022,20 @@ static NSHashTable *processedParentViews = nil;
 // 屏蔽青少年模式弹窗
 %hook AWETeenModeAlertView
 - (BOOL)show {
-	if (DYYYGetBool(@"DYYYHideTeenMode")) {
-		return NO;
-	}
-	return %orig;
+    if (DYYYGetBool(@"DYYYHideTeenMode")) {
+        return NO;
+    }
+    return %orig;
 }
 %end
 
 // 屏蔽青少年模式弹窗
 %hook AWETeenModeSimpleAlertView
 - (BOOL)show {
-	if (DYYYGetBool(@"DYYYHideTeenMode")) {
-		return NO;
-	}
-	return %orig;
+    if (DYYYGetBool(@"DYYYHideTeenMode")) {
+        return NO;
+    }
+    return %orig;
 }
 %end
 
@@ -9141,9 +9141,10 @@ static CGFloat gDYYYLastLayoutOffsetY = -1;
 static int gDYYYLayoutStableCount = 0;
 static int gDYYYLastSnapReason = 0;   // 0=已放行 1=手指按住 2=拖动 3=动画窗 4=非整页值   // 分页动画进行中，期间不许再改偏移
 
+// 正式版默认关；排查时把 DYYYDetailProbe 设为 YES 即可再打开。
+// 这里必须走带缓存的读取：它被挂在 layoutSubviews 上，每帧读一次 NSUserDefaults 是白白烧主线程。
 static BOOL DYYYProbeEnabled(void) {
-    id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDetailProbe"];
-    return v ? [v boolValue] : NO;    // 正式版默认关；排查时把 DYYYDetailProbe 设为 YES 即可再打开
+    return DYYYReadBoolSetting(@"DYYYDetailProbe");
 }
 
 static void DYYYProbePushLog(NSString *line) {
@@ -9254,7 +9255,7 @@ static void DYYYProbeRefresh(UITableView *tv) {
         }
     }
     gDYYYProbeReqY = reqY;
-    if (fabs(reqY - contentOffset.y) > 0.5) {
+    if (fabs(reqY - contentOffset.y) > 0.5 && DYYYProbeEnabled()) {
         DYYYProbePushLog([NSString stringWithFormat:@"set %.0f→%.0f", reqY, contentOffset.y]);
     }
     %orig(contentOffset);

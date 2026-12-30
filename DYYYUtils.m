@@ -2389,3 +2389,68 @@ id DYYYJSONSafeObject(id obj) {
     }
     return [obj description];
 }
+
+#pragma mark - 设置读取（带缓存）
+
+// 一次内存快照：NSUserDefaults 的每次 boolForKey: 都会走一遍 cfprefsd 同步路径，
+// 本项目有 370 处调用、其中不少在每帧路径上，必须挡住。
+// 快照 1 秒过期 + 监听 NSUserDefaultsDidChangeNotification，保证改开关即时生效。
+static NSDictionary *gDYYYSettingsSnapshot = nil;
+static CFAbsoluteTime gDYYYSettingsSnapshotAt = 0;
+static const CFTimeInterval kDYYYSettingsSnapshotTTL = 1.0;
+
+static void DYYYRefreshSettingsSnapshotIfNeeded(void) {
+    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+    if (gDYYYSettingsSnapshot && now - gDYYYSettingsSnapshotAt < kDYYYSettingsSnapshotTTL) return;
+    gDYYYSettingsSnapshot = [[NSUserDefaults standardUserDefaults] dictionaryRepresentation];
+    gDYYYSettingsSnapshotAt = now;
+}
+
+void DYYYInvalidateSettingsCache(void) {
+    gDYYYSettingsSnapshotAt = 0;
+}
+
+__attribute__((constructor)) static void DYYYInstallSettingsSnapshotObserver(void) {
+    // 只监听进程内变化（插件自己写设置时也会触发），跨进程改动由 1 秒 TTL 兜住
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
+                                                      object:nil
+                                                       queue:nil
+                                                  usingBlock:^(NSNotification *_Nonnull note) {
+                                                    DYYYInvalidateSettingsCache();
+                                                  }];
+}
+
+id DYYYReadSettingObject(NSString *key) {
+    if (key.length == 0) return nil;
+    DYYYRefreshSettingsSnapshotIfNeeded();
+    return [gDYYYSettingsSnapshot objectForKey:key];
+}
+
+BOOL DYYYReadBoolSetting(NSString *key) {
+    id v = DYYYReadSettingObject(key);
+    if (!v) return NO;
+    if ([v isKindOfClass:[NSNumber class]]) return [(NSNumber *)v boolValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v boolValue];
+    return NO;
+}
+
+float DYYYReadFloatSetting(NSString *key) {
+    id v = DYYYReadSettingObject(key);
+    if ([v isKindOfClass:[NSNumber class]]) return [(NSNumber *)v floatValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v floatValue];
+    return 0.0f;
+}
+
+NSInteger DYYYReadIntegerSetting(NSString *key) {
+    id v = DYYYReadSettingObject(key);
+    if ([v isKindOfClass:[NSNumber class]]) return [(NSNumber *)v integerValue];
+    if ([v isKindOfClass:[NSString class]]) return [(NSString *)v integerValue];
+    return 0;
+}
+
+NSString *DYYYReadStringSetting(NSString *key) {
+    id v = DYYYReadSettingObject(key);
+    if ([v isKindOfClass:[NSString class]]) return (NSString *)v;
+    if ([v isKindOfClass:[NSNumber class]]) return [(NSNumber *)v stringValue];
+    return nil;
+}
