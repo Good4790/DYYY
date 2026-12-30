@@ -8945,9 +8945,8 @@ static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
     // 而 16149 离 19×852=16188 只差 39pt，被"离最近屏高边界多近"的判据抢走，页号 21 被算成 19 —— 越刷越偏。
     // 所以：旧步长命中更紧时必须优先按旧步长反推页号，再换算到屏高网格。
     if (errSmall <= 1.0 && errSmall < errFull) return kSmall * screenH;
-    if (errFull <= screenH * 0.2) return kFull * screenH;
-    if (errSmall <= stepSmall * 0.2) return kSmall * screenH;
-    return y;
+    if (errFull <= 0.5) return kFull * screenH;      // 本来就是屏高整数倍，原样保留
+    return y;                                        // 中间态一律不碰，避免和动画/回弹抢帧
 }
 
 %hook AWEAwemeDetailTableView
@@ -8997,7 +8996,9 @@ static NSMutableArray *gDYYYProbeLog = nil;
 static CFTimeInterval gDYYYProbeLast = 0;
 static CFAbsoluteTime gDYYYProbeShownAt = 0;
 static CGFloat gDYYYProbeReqY = -1;
-static CFTimeInterval gDYYYDetailAnimUntil = 0;   // 分页动画进行中，期间不许再改偏移
+static CFTimeInterval gDYYYDetailAnimUntil = 0;
+static CGFloat gDYYYLastLayoutOffsetY = -1;
+static int gDYYYLayoutStableCount = 0;   // 分页动画进行中，期间不许再改偏移
 
 static BOOL DYYYProbeEnabled(void) {
     id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDetailProbe"];
@@ -9041,7 +9042,7 @@ static void DYYYProbeRefresh(UITableView *tv) {
     NSIndexPath *ip = cell ? [tv indexPathForCell:cell] : nil;
     CGFloat tabH = gCurrentTabBarHeight;
     NSMutableString *txt = [NSMutableString string];
-    [txt appendFormat:@"DYYY 3.0.2-10 build\n"];
+    [txt appendFormat:@"DYYY 3.0.2-11 build\n"];
     [txt appendFormat:@"req=%.1f off=%.1f size=%.1f fh=%.1f tab=%.1f\n",
                       gDYYYProbeReqY, tv.contentOffset.y, tv.contentSize.height, tv.frame.size.height, tabH];
     [txt appendFormat:@"drag=%d dec=%d anim=%d\n",
@@ -9132,12 +9133,21 @@ static void DYYYProbeRefresh(UITableView *tv) {
             }];
             [CATransaction commit];
         }
-        if (!self.isTracking && !self.isDragging && !self.isDecelerating &&
+        // 只在"偏移连续两次布局都不变"（真的静止）时才纠，避免与回弹/动画抢帧造成抖动
+        CGPoint off = self.contentOffset;
+        if (fabs(off.y - gDYYYLastLayoutOffsetY) < 0.5) {
+            gDYYYLayoutStableCount++;
+        } else {
+            gDYYYLayoutStableCount = 0;
+        }
+        gDYYYLastLayoutOffsetY = off.y;
+
+        if (gDYYYLayoutStableCount >= 2 && !self.isTracking && !self.isDragging && !self.isDecelerating &&
             CACurrentMediaTime() >= gDYYYDetailAnimUntil) {
-            CGPoint off = self.contentOffset;
             CGFloat snapped = DYYYSnapDetailOffsetY(off.y);
             if (fabs(snapped - off.y) > 0.5) {
                 self.contentOffset = CGPointMake(off.x, snapped);
+                gDYYYLayoutStableCount = 0;
             }
         }
         DYYYProbeRefresh(self);
