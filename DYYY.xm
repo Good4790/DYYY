@@ -8924,19 +8924,25 @@ static CGFloat DYYYDetailScreenH(void) {
 // ① 接不住，只有反推页号才能落到 6×956，这也是"刷到第 5、6 个视频开始跳"的原因。
 static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
     if (!DYYYGetBool(@"DYYYEnableFullScreen")) return y;
-    CGFloat screenH = DYYYDetailScreenH();
+    CGFloat screenH = DYYYDetailScreenH();          // 852
     if (screenH <= 1.0) return y;
     if (y <= 1.0) return 0;
 
-    CGFloat n = round(y / screenH);
-    if (n < 0) n = 0;
-    if (fabs(y - n * screenH) <= screenH * 0.45) return n * screenH;
-
-    CGFloat stepSmall = screenH - gCurrentTabBarHeight;
+    CGFloat stepSmall = screenH - gCurrentTabBarHeight;   // 769
+    CGFloat kFull = round(y / screenH);
+    CGFloat errFull = fabs(y - kFull * screenH);
+    CGFloat kSmall = 0, errSmall = 1e9;
     if (gCurrentTabBarHeight > 1.0 && stepSmall > 1.0) {
-        CGFloat k = round(y / stepSmall);
-        if (k >= 0 && fabs(y - k * stepSmall) <= stepSmall * 0.45) return k * screenH;
+        kSmall = round(y / stepSmall);
+        errSmall = fabs(y - kSmall * stepSmall);
     }
+
+    // 真机实测（3.0.2-7 探针）：App 落位给的是旧步长的整数倍，如 16149 = 21×769。
+    // 而 16149 离 19×852=16188 只差 39pt，被"离最近屏高边界多近"的判据抢走，页号 21 被算成 19 —— 越刷越偏。
+    // 所以：旧步长命中更紧时必须优先按旧步长反推页号，再换算到屏高网格。
+    if (errSmall <= 1.0 && errSmall < errFull) return kSmall * screenH;
+    if (errFull <= screenH * 0.2) return kFull * screenH;
+    if (errSmall <= stepSmall * 0.2) return kSmall * screenH;
     return y;
 }
 
@@ -9056,8 +9062,8 @@ static void DYYYProbeRefresh(UITableView *tv) {
 
     gDYYYProbeLabel.text = txt;
 
-    if (CFAbsoluteTimeGetCurrent() - gDYYYProbeShownAt > 30.0 && gDYYYProbeLabel.alpha > 0.2) {
-        gDYYYProbeLabel.alpha = 0.18;   // 30 秒后淡下去，不再挡画面；长按仍可复制
+    if (CFAbsoluteTimeGetCurrent() - gDYYYProbeShownAt > 10.0 && gDYYYProbeLabel.alpha > 0.2) {
+        gDYYYProbeLabel.alpha = 0.12;   // 10 秒后淡下去，不再挡画面；长按仍可复制
     }
 }
 
