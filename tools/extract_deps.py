@@ -30,15 +30,28 @@ hp = os.path.join(root, "AwemeHeaders.h")
 if os.path.exists(hp):
     headers = set(re.findall(r"@interface\s+([A-Za-z0-9_$]+)\s*[:(]", open(hp, encoding="utf-8", errors="ignore").read()))
 
+def sel_of(sig):
+    body = sig.split(")", 1)[1] if ")" in sig else sig
+    parts = re.findall(r"([A-Za-z_][A-Za-z0-9_]*)\s*:", body)
+    if parts:
+        return "".join(p + ":" for p in parts)
+    m = re.search(r"([A-Za-z_][A-Za-z0-9_]*)", body)
+    return m.group(1) if m else None
+
+
+hook_selectors = sorted({s for sigs in hooks.values() for s in (sel_of(x) for x in sigs) if s})
+
 manifest = {
     "hook_classes": {k: sorted(v) for k, v in sorted(hooks.items())},
     "runtime_class_names": sorted(runtime),
     "header_declared_classes": sorted(headers),
+    "hook_selectors": hook_selectors,
 }
 out = os.path.join(root, "deps-manifest.json")
 json.dump(manifest, open(out, "w", encoding="utf-8"), ensure_ascii=False, indent=1)
 
 n_methods = sum(len(v) for v in hooks.values())
 print(f"hook 类 {len(hooks)} 个 / hook 方法 {n_methods} 个")
+print(f"hook 选择子 {len(hook_selectors)} 个")
 print(f"运行时类名 {len(runtime)} 个 / AwemeHeaders 声明 {len(headers)} 个")
 print(f"合计待核对类名 {len(set(hooks) | runtime | headers)} 个 -> {out}")

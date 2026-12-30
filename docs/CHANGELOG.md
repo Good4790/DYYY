@@ -23,7 +23,9 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 4. **性能短路**：全局 `UIView` 的 `setFrame:` / `setBackgroundColor:` / `layoutSubviews`
    在相关开关（全屏 / 评论毛玻璃）全关时直接走原实现，省掉此前**无条件**的响应链遍历。
 5. **构建工具**（`tools/`）：`extract_deps.py`（抽依赖清单）、`gen_manifest_header.py`（生成自检清单头）、
-   `diff_for_version.py`（与目标版本 dump 做类/方法 diff）、`build_deb.sh`（Linux 打包）。
+   `diff_for_version.py`（与目标版本 dump 做类/方法 diff）、`build_deb.sh`（Linux 打包）、
+   `dump_macho_objc.py`（纯 Python 离线解析 Mach-O 的 ObjC 类/选择子，产物只有几十 KB，免传整包 ipa）、
+   `frida_dump_classes.js`（设备内运行时枚举，免砸壳）。
 
 ### 构建与产物
 
