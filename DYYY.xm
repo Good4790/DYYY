@@ -9105,7 +9105,7 @@ static int gDYYYLastSnapReason = 0;   // 0=已放行 1=手指按住 2=拖动 3=�
 
 static BOOL DYYYProbeEnabled(void) {
     id v = [[NSUserDefaults standardUserDefaults] objectForKey:@"DYYYDetailProbe"];
-    return v ? [v boolValue] : YES;   // 诊断版默认开，30 秒后自动收起
+    return v ? [v boolValue] : NO;    // 正式版默认关；排查时把 DYYYDetailProbe 设为 YES 即可再打开
 }
 
 static void DYYYProbePushLog(NSString *line) {
