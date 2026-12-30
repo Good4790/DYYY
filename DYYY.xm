@@ -8911,20 +8911,68 @@ static Class TagViewClass = nil;
 // App 内部还留着旧步长，打开/切页时会先按 n*(屏高-底栏) 设 contentOffset，
 // 于是视口整体上移 83pt，底部 83pt 正好露出「下一段视频」的顶部 —— 一帧后才被纠正，
 // 用户看到的就是"底部先显示下一个视频，闪一下又恢复"。
+static CGFloat DYYYDetailScreenH(void) {
+    static CGFloat cached = 0;
+    if (cached <= 0) cached = [UIScreen mainScreen].bounds.size.height;
+    return cached;
+}
+
+// 把"落位偏移"硬对齐到 n×屏高。两段判据：
+//   ① 已经靠近某一页边界（±0.45 屏高）→ 直接归一到该页；
+//   ② 否则按旧步长（屏高−底栏）反推页号，若它正好是旧步长整数倍 → 归一到同一页的屏高位置。
+// ② 是必需的：App 用旧步长落位到第 6 页时（6×873=5238），它离最近的屏高边界差了 458/498，
+// ① 接不住，只有反推页号才能落到 6×956，这也是"刷到第 5、6 个视频开始跳"的原因。
 static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
     if (!DYYYGetBool(@"DYYYEnableFullScreen")) return y;
-    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    CGFloat screenH = DYYYDetailScreenH();
+    if (screenH <= 1.0) return y;
+    if (y <= 1.0) return 0;
+
+    CGFloat n = round(y / screenH);
+    if (n < 0) n = 0;
+    if (fabs(y - n * screenH) <= screenH * 0.45) return n * screenH;
+
     CGFloat stepSmall = screenH - gCurrentTabBarHeight;
-    if (gCurrentTabBarHeight <= 1.0 || stepSmall <= 1.0) return y;
-    CGFloat n = round(y / stepSmall);
-    if (n < 0) return y;
-    if (fabs(y - n * stepSmall) > 8.0) return y;   // 只在整数倍附近（分页落位）改写，自由滚动不碰
-    return n * screenH;
+    if (gCurrentTabBarHeight > 1.0 && stepSmall > 1.0) {
+        CGFloat k = round(y / stepSmall);
+        if (k >= 0 && fabs(y - k * stepSmall) <= stepSmall * 0.45) return k * screenH;
+    }
+    return y;
 }
 
 %hook AWEAwemeDetailTableView
 
 // 个人主页作品详情：表被约束成"少一个底栏高度"（如 956→873）。
+
+// 行矩形是 UIKit 摆 cell 的唯一依据：在这里按"行号×屏高、行高=屏高"直接给，
+// 上限行高 fixedCellHeight 走的是另一条链，41.7.0 里它还会被缓存值覆盖，只有矩形是最终生效的。
+- (CGRect)rectForRowAtIndexPath:(NSIndexPath *)indexPath {
+    CGRect r = %orig;
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && indexPath) {
+        CGFloat screenH = DYYYDetailScreenH();
+        if (screenH > 1.0) {
+            r.origin.y = indexPath.row * screenH;
+            r.size.height = screenH;
+        }
+    }
+    return r;
+}
+
+// App 会用自己的旧步长重设 contentSize（N×873），最后一页因此够不到 → "到顶直接跳另一个视频"。
+- (void)setContentSize:(CGSize)contentSize {
+    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+        CGFloat screenH = DYYYDetailScreenH();
+        CGFloat stepSmall = screenH - gCurrentTabBarHeight;
+        if (gCurrentTabBarHeight > 1.0 && stepSmall > 1.0 && contentSize.height > 1.0) {
+            CGFloat k = round(contentSize.height / stepSmall);
+            if (k > 0 && fabs(contentSize.height - k * stepSmall) <= 0.5) {
+                contentSize.height = k * screenH;
+            }
+        }
+    }
+    %orig(contentSize);
+}
+
 
 // 分页落位：非动画入口只在静止时改写（拖动/减速中交给 App）
 - (void)setContentOffset:(CGPoint)contentOffset {
