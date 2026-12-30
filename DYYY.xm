@@ -8907,24 +8907,43 @@ static Class TagViewClass = nil;
 
 %end
 
+// 详情页分页步长：原生 n*(屏高-底栏)，DYYY 全屏后行高已被提到屏高。
+// App 内部还留着旧步长，打开/切页时会先按 n*(屏高-底栏) 设 contentOffset，
+// 于是视口整体上移 83pt，底部 83pt 正好露出「下一段视频」的顶部 —— 一帧后才被纠正，
+// 用户看到的就是"底部先显示下一个视频，闪一下又恢复"。
+static CGFloat DYYYSnapDetailOffsetY(CGFloat y) {
+    if (!DYYYGetBool(@"DYYYEnableFullScreen")) return y;
+    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    CGFloat stepSmall = screenH - gCurrentTabBarHeight;
+    if (gCurrentTabBarHeight <= 1.0 || stepSmall <= 1.0) return y;
+    CGFloat n = round(y / stepSmall);
+    if (n < 0) return y;
+    if (fabs(y - n * stepSmall) > 8.0) return y;   // 只在整数倍附近（分页落位）改写，自由滚动不碰
+    return n * screenH;
+}
+
 %hook AWEAwemeDetailTableView
 
 // 个人主页作品详情：表被约束成"少一个底栏高度"（如 956→873）。
-// 在 setFrame: 里就直接拉满到父视图高度，避免先显示矮一帧再纠正导致切视频抖动。
-- (void)setFrame:(CGRect)frame {
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
-        UIView *sv = self.superview;
-        if (sv && sv.frame.size.height > frame.size.height + 0.5) {
-            frame.size.height = sv.frame.size.height;
-        } else {
-            CGFloat screenHeight = [UIScreen mainScreen].bounds.size.height;
-            CGFloat remainder = fmod(frame.size.height, screenHeight);
-            if (remainder != 0) {
-                frame.size.height += (screenHeight - remainder);
-            }
+
+// 分页落位：非动画入口只在静止时改写（拖动/减速中交给 App）
+- (void)setContentOffset:(CGPoint)contentOffset {
+    if (!self.isDragging && !self.isDecelerating) {
+        CGFloat y = DYYYSnapDetailOffsetY(contentOffset.y);
+        if (fabs(y - contentOffset.y) > 0.5) {
+            contentOffset.y = y;
         }
     }
-    %orig(frame);
+    %orig(contentOffset);
+}
+
+// 分页动画入口一定是 App 自己发起的（手指不会直接调），无条件改写步长
+- (void)setContentOffset:(CGPoint)contentOffset animated:(BOOL)animated {
+    CGFloat y = DYYYSnapDetailOffsetY(contentOffset.y);
+    if (fabs(y - contentOffset.y) > 0.5) {
+        contentOffset.y = y;
+    }
+    %orig(contentOffset, animated);
 }
 
 // 兜底：若布局后仍矮于父视图，再拉满一次。
@@ -8935,7 +8954,19 @@ static Class TagViewClass = nil;
         if (sv && sv.frame.size.height > 0 && self.frame.size.height < sv.frame.size.height - 0.5) {
             CGRect f = self.frame;
             f.size.height = sv.frame.size.height;
-            self.frame = f;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            [UIView performWithoutAnimation:^{
+              self.frame = f;
+            }];
+            [CATransaction commit];
+        }
+        if (!self.isDragging && !self.isDecelerating) {
+            CGPoint off = self.contentOffset;
+            CGFloat snapped = DYYYSnapDetailOffsetY(off.y);
+            if (fabs(snapped - off.y) > 0.5) {
+                self.contentOffset = CGPointMake(off.x, snapped);
+            }
         }
     }
 }
