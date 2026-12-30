@@ -7280,25 +7280,36 @@ static Class tabBarButtonClass = nil;
 }
 %end
 
-// 「展开X条回复」footer 按钮的 UIButtonLabel 有 (0.09) 黑底，清掉
+// 「展开X条回复」footer：按钮的 UIButtonLabel 带 0.09 黑底，按钮自身/容器也可能带一层，
+// 叠在评论区毛玻璃上就是那个"小黑块"。这里递归两层，把所有带任何不透明度（含 0.09）的背景清掉，
+// 并把 opaque 关掉（不透明层配 clear 底会渲染成纯黑块）。不再依赖毛玻璃开关——它不属于毛玻璃功能，
+// 任何人开着都应干净。
+static void DYYYClearTranslucentBackgrounds(UIView *view, int depth) {
+    if (!view || depth > 2) return;
+    UIColor *bg = view.backgroundColor;
+    if (bg && CGColorGetAlpha(bg.CGColor) > 0.005) {
+        view.backgroundColor = [UIColor clearColor];
+    }
+    CGColorRef lbg = view.layer.backgroundColor;
+    if (lbg && CGColorGetAlpha(lbg) > 0.005) {
+        view.layer.backgroundColor = [UIColor clearColor].CGColor;
+    }
+    if (view.opaque) view.opaque = NO;
+    if (view.layer.opaque) view.layer.opaque = NO;
+
+    if ([view isKindOfClass:[UIButton class]]) {
+        UILabel *tl = ((UIButton *)view).titleLabel;
+        DYYYClearTranslucentBackgrounds(tl, depth + 1);
+    }
+    for (UIView *sub in view.subviews) {
+        DYYYClearTranslucentBackgrounds(sub, depth + 1);
+    }
+}
+
 %hook DYYYCommentBaseFooterView
 - (void)layoutSubviews {
     %orig;
-    if (DYYYGetBool(@"DYYYEnableCommentBlur")) {
-        for (UIView *sub in ((UIView *)self).subviews) {
-            if ([sub isKindOfClass:[UIButton class]]) {
-                UILabel *tl = ((UIButton *)sub).titleLabel;
-                tl.backgroundColor = [UIColor clearColor];
-                tl.layer.backgroundColor = [UIColor clearColor].CGColor;
-            }
-            CGColorRef lbg = sub.layer.backgroundColor;
-            if ((sub.backgroundColor && CGColorGetAlpha(sub.backgroundColor.CGColor) >= 0.99) ||
-                (lbg && CGColorGetAlpha(lbg) >= 0.99)) {
-                sub.backgroundColor = [UIColor clearColor];
-                sub.layer.backgroundColor = [UIColor clearColor].CGColor;
-            }
-        }
-    }
+    DYYYClearTranslucentBackgrounds((UIView *)self, 0);
 }
 %end
 %end
