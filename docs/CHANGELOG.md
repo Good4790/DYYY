@@ -364,3 +364,16 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - 把单向补高换成双向对齐 `DYYYReconcileFeedRowHeight(feedVC)`：目标行高 = 全屏 ? 屏高 : 屏高-底栏；只在表高/cell 高确实停在"另一种基准"时动手（半屏、弹窗、自定义尺寸一律放行）；动手时先按旧基准算出当前页号，改表高 + `beginUpdates/endUpdates` 让老 cell 按新基准重排，再把 offset 落到 `页号 × 新基准`。
 - 触发点：`applyTableViewLayoutForAllPlatform` / `viewWillAppear` / `viewDidAppear`（沿用），**新增** `NSUserDefaultsDidChangeNotification` 观察者：开关一改（0.25s 后、0.4s 节流）递归找窗口中在显示的首页信息流 VC 并对齐一次——在设置面板里切换也能立刻纠正，不必等重新进首页。
 - 播放器画面层补上"收回"分支：全屏关闭且父容器已回到 769 时，把之前被拉到 852 的 `contentView` 收回去（宿主自己不会收）。
+
+### 追加五：开启=全面接管，关闭=交回宿主重建（2026-12-31，按用户思路）
+
+**用户思路**：开启首页全屏后全面接管（含底栏缓存、主页视频下那条底栏黑块）；关闭后全面放开对播放器的修改，让它回到抖音原生控制，不再靠"改几何去补抬高"。
+
+**可行性结论**：思路成立，但有一个硬限制——**内存里已经按 852 建好的表格行高、cell 内部画面层，不会因为我们"放开"就自己回到 769**。宿主只在自己重建 cell 时才会用新基准。所以"放开"必须配一个"让宿主重建当前屏"的动作，否则关掉后必然留着旧几何（就是 83pt 抬高）。
+
+**本版落地**：
+- 开启方向保持上一版（行高源接管 + 表高跟随 + 一次性对齐 + 底栏透明拦截）。底栏透明现在由 `selectedItemTypeShouldShouldTabBarBackgroundColorFill` / `setTabBarBackgroundColorFill:`（含 fromStack）/ `AWETabBarSkinContainerView -setHidden:` 全程拦住，宿主刷不回实心底。
+- 关闭方向改成 `DYYYReleaseFeedTableToNative()`：先判断表格/可见 cell 是否还停在 852；**有残留才**把表高放回 769 并 `reloadData` 让宿主按原生基准重建行，随后把偏移落回同一页；没有残留就只放回表高，不重建。
+- 开关变化统一由 `DYYYHandleAllFeedModes()` 分派：开→对齐，关→释放；触发点包括开关写入（`NSUserDefaultsDidChangeNotification`，0.30s 延时 + 0.4s 节流）、`applyTableViewLayoutForAllPlatform`、`viewWillAppear`、`viewDidAppear`（+0.15s 再兜一次）。
+
+**代价（如实记录）**：关闭全屏的那一下，当前页会被宿主重建一次，视频可能重载/闪一下。这是"回归原生"的必然代价；换来的是一条干净规则：**全屏期间的一切几何都由我们负责，关掉之后一条都不留**。

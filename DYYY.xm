@@ -184,10 +184,97 @@ static void DYYYReconcileAllFeedTablesInVC(UIViewController *vc, int depth) {
     }
 }
 
-static void DYYYReconcileAllFeedTables(void) {
+// 关闭首页全屏：不跟几何较劲，直接把当前信息流交回抖音重建一次。
+// 理由：表格行高、cell 内部画面层都是按 852 建好的对象，宿主不会因为我们"放开"
+// 就自己回到 769；只有让宿主重新建 cell（reloadData），才会以原生基准出生。
+static void DYYYReleaseFeedTableToNative(AWEFeedTableViewController *feedVC) {
+    if (!feedVC) return;
+    if (DYYYIsInDetailVideoPage(feedVC)) return;
+    if (!DYYYIsPortraitScreenAndView(feedVC)) return;
+    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    if (screenH <= 0.0) return;
+    if (gCurrentTabBarHeight <= 0.0) return;
+    CGFloat nativeHeight = screenH - gCurrentTabBarHeight;
+    if (nativeHeight <= 0.0) return;
+    if (![feedVC respondsToSelector:@selector(tableView)]) return;
+    UITableView *tv = feedVC.tableView;
+    if (![tv isKindOfClass:[UITableView class]] || !tv.window) return;
+
+    BOOL stale = (fabs(tv.frame.size.height - screenH) <= 1.0);
+    if (!stale) {
+        for (UITableViewCell *cell in tv.visibleCells) {
+            if (cell.frame.size.height > 0.0 && fabs(cell.frame.size.height - screenH) <= 1.0) {
+                stale = YES;
+                break;
+            }
+        }
+    }
+
+    if (!stale) {
+        // 没有全屏残留，只把表高放回原生值，不做任何重建
+        if (fabs(tv.frame.size.height - nativeHeight) > 1.0) {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            CGRect f = tv.frame;
+            f.size.height = nativeHeight;
+            tv.frame = f;
+            [CATransaction commit];
+        }
+        return;
+    }
+
+    NSInteger page = (NSInteger)lround(tv.contentOffset.y / screenH);
+    if (page < 0) page = 0;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGRect tf = tv.frame;
+    tf.size.height = nativeHeight;
+    tv.frame = tf;
+    [CATransaction commit];
+
+    // 交回宿主：重新建行（原生基准），随后把偏移落回同一页
+    [tv reloadData];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      CGFloat targetY = page * nativeHeight;
+      if (fabs(tv.contentOffset.y - targetY) > 1.0) {
+          [CATransaction begin];
+          [CATransaction setDisableActions:YES];
+          [tv setContentOffset:CGPointMake(tv.contentOffset.x, targetY) animated:NO];
+          [CATransaction commit];
+      }
+    });
+}
+
+static void DYYYHandleFeedModeForVC(UIViewController *vc) {
+    if (!vc) return;
+    Class feedVCClass = NSClassFromString(@"AWEFeedTableViewController");
+    if (feedVCClass && [vc isKindOfClass:feedVCClass]) {
+        if (vc.isViewLoaded && vc.view.window) {
+            if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+                DYYYReconcileFeedRowHeight((AWEFeedTableViewController *)vc);
+            } else {
+                DYYYReleaseFeedTableToNative((AWEFeedTableViewController *)vc);
+            }
+        }
+    }
+}
+
+static void DYYYHandleFeedModeInVC(UIViewController *vc, int depth) {
+    if (!vc || depth > 8) return;
+    DYYYHandleFeedModeForVC(vc);
+    for (UIViewController *child in vc.childViewControllers) {
+        DYYYHandleFeedModeInVC(child, depth + 1);
+    }
+    if (vc.presentedViewController) {
+        DYYYHandleFeedModeInVC(vc.presentedViewController, depth + 1);
+    }
+}
+
+static void DYYYHandleAllFeedModes(void) {
     UIWindow *win = [DYYYUtils getActiveWindow];
     if (!win || !win.rootViewController) return;
-    DYYYReconcileAllFeedTablesInVC(win.rootViewController, 0);
+    DYYYHandleFeedModeInVC(win.rootViewController, 0);
 }
 static CGFloat originalTabBarHeight = kInvalidHeight;
 static NSString *const kDYYYGlobalTransparencyKey = @"DYYYGlobalTransparency";
@@ -8352,20 +8439,19 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 // 宿主算完布局后再兜一次：表高补齐 + 老 cell 行高对齐 + 偏移落到整页网格
 - (void)applyTableViewLayoutForAllPlatform {
     %orig;
-    DYYYReconcileFeedRowHeight(self);
+    DYYYHandleAllFeedModes();
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
-    DYYYReconcileFeedRowHeight(self);
+    DYYYHandleAllFeedModes();
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    DYYYReconcileFeedRowHeight(self);
-    __weak AWEFeedTableViewController *weakSelf = self;
+    DYYYHandleAllFeedModes();
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      DYYYReconcileFeedRowHeight(weakSelf);
+      DYYYHandleAllFeedModes();
     });
 }
 
@@ -10143,7 +10229,7 @@ static void DYYYInstallAdaptiveHiders(void) {
                                                     lastRun = now;
                                                     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
                                                                    dispatch_get_main_queue(), ^{
-                                                                     DYYYReconcileAllFeedTables();
+                                                                     DYYYHandleAllFeedModes();
                                                                    });
                                                   }];
     // 加固：启动时后台扫描一遍全部依赖类，缺失清单在设置页「兼容性自检」可见
