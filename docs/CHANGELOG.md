@@ -483,3 +483,17 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 1. 新增 `%hook -setCellHeight:`，在接管范围内一律写入 `DYYYFeedPageHeight()`。
 2. `dyyy_invalidateRowHeightsFrom:to:` 先遍历 `visibleCells` 比对实际高度，`stale` 才 `reloadData`。
 3. 收尾后再加一次 0.30s 的网格兜底：若 `contentOffset` 不是页高的整数倍（宿主自己动过），直接 snap 回去（拖动/减速中放行）。
+
+### 追加十四：三次幂等对账 + 交还宿主重算分页网格（2026-12-31）
+
+**用户实测（追加十三之后）**：
+1. 开→关：前几个抬到**屏幕顶部三分之一处**，中间一条回落到"高一个底栏"，之后全部正常；
+2. 关→开：前几个同样在**顶部三分之一**，然后刷新一下回正。
+
+**判读**：83×3 / 83×4 ≈ 249 / 332，正是"三分之一屏"。
+即：表已经变 769、偏移也按 769 落了页，但**前三四个 cell 仍是按 852 建的老对象**（宿主把 852 的行继续按 852 的位置摆），于是画面按 `83 × 页号` 往上顶，页号 3~4 就顶到三分之一处；滑到新取的行（真实 769）时"突然正常"。这是"逐行收敛"，不是一次性收敛。
+
+**改动**：
+1. `dyyy_invalidateRowHeightsFrom:to:` 改为 **`dyyy_reconcileAttempt:oldHeight:newHeight:` 三次幂等对账**（0s / 0.18s / 0.45s），每次检查 `visibleCells` 的实际高度，仍不是新页高就再 `reloadData` 一次；收敛即停，拖动/减速中放行。
+2. 每次对账都调用宿主自己的 `applyTableViewLayoutForAllPlatform`——我们只钳"页高"这一个输入，分页网格/内边距/可见 cell 全交给它重算，比我们手算偏移稳。
+3. 递归声明放到 hook 外的 `AWEFeedTableView (DYYYReconcile)` 分类里（hook 内声明会与 logos 生成的 `%orig` 符号冲突）。

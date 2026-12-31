@@ -8286,6 +8286,11 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
     }
 }
 
+// 递归对账要能在 block 里调用同一个方法，先把声明放到 hook 外
+@interface AWEFeedTableView (DYYYReconcile)
+- (void)dyyy_reconcileAttempt:(NSInteger)attempt oldHeight:(CGFloat)oldHeight newHeight:(CGFloat)newHeight;
+@end
+
 %hook AWEFeedTableView
 
 - (void)setFrame:(CGRect)frame {
@@ -8451,17 +8456,17 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
 }
 
 - (void)dyyy_invalidateRowHeightsFrom:(CGFloat)oldHeight to:(CGFloat)newHeight {
-    if (oldHeight <= 1.0 || newHeight <= 1.0) return;
-    if (fabs(oldHeight - newHeight) <= 0.5) return;
-    if (!self.window || self.isDragging || self.isDecelerating || self.isTracking) return;
+    [self dyyy_reconcileAttempt:0 oldHeight:oldHeight newHeight:newHeight];
+}
 
-    // 表高 == 行高（下面把行高源接管成同一个值），所以页号直接用表高算就是准的
-    NSInteger page = (NSInteger)lround(self.contentOffset.y / oldHeight);
-    if (page < 0) page = 0;
-    CGFloat targetY = page * newHeight;
+// 一次"对账"：把这一屏的行高/偏移/画面层拉到当前模式，必要时让宿主自己重算它的分页网格。
+// 分 3 次（0s / 0.18s / 0.45s）跑，是因为宿主重建后还会自己动一次 cell 与 offset；
+// 每次都是幂等的，收敛就停。
+- (void)dyyy_reconcileAttempt:(NSInteger)attempt oldHeight:(CGFloat)oldHeight newHeight:(CGFloat)newHeight {
+    if (newHeight <= 1.0) return;
+    if (self.window == nil) return;
+    if (self.isDragging || self.isDecelerating || self.isTracking) return;
 
-    // 先看现实：可见 cell 的实际高度是否已经等于新页高。
-    // 已经对了就别重建（无谓的 reload 会让抖音把自己分页/列表位置往回退）。
     BOOL stale = NO;
     for (UITableViewCell *cell in self.visibleCells) {
         if (fabs(cell.frame.size.height - newHeight) > 0.5) { stale = YES; break; }
@@ -8470,6 +8475,7 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
     UIViewController *feedVC = [DYYYUtils firstAvailableViewControllerFromView:self];
 
     if (stale) {
+        // 预加载池里按旧基准建好的 cell 先丢掉，再让表格重建这一屏
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
         DYYYDropFeedPreload(feedVC, self);
@@ -8477,45 +8483,49 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
         [CATransaction commit];
     }
 
-    dispatch_async(dispatch_get_main_queue(), ^{
-      if (!self.window) return;
-      [CATransaction begin];
-      [CATransaction setDisableActions:YES];
-      if (fabs(self.contentOffset.y - targetY) > 1.0) {
-          [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
-      }
-      BOOL fullScreenNow = DYYYGetBool(@"DYYYEnableFullScreen");
-      for (UITableViewCell *cell in self.visibleCells) {
-          if (fullScreenNow) {
-              DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
-              DYYYForceConcernRelayoutInCell((UIView *)cell);
-          } else {
-              // 关闭后交给原生：把 cell 自己标脏重排一次，不再由我们摆画面层
-              [cell setNeedsLayout];
-              [cell layoutIfNeeded];
-              DYYYForceConcernRelayoutInCell((UIView *)cell);
-          }
-      }
-      [self dyyy_raiseCurrentPageCellIfNeeded];
-      [CATransaction commit];
+    // 让宿主用它自己的逻辑把分页网格/表内边距/可见 cell 全部重算一遍。
+    // 我们只钳住"页高"这一个输入，其余交给它 —— 比我们手算偏移稳。
+    if (feedVC && [feedVC respondsToSelector:@selector(applyTableViewLayoutForAllPlatform)]) {
+        @try {
+            ((void (*)(id, SEL))objc_msgSend)(feedVC, @selector(applyTableViewLayoutForAllPlatform));
+        } @catch (NSException *e) {
+            (void)e;
+        }
+    }
 
-      // 宿主在重建后还会自己动一次分页位置：0.3s 后再兜一次网格，把"抬高一个底栏"收掉。
-      __weak AWEFeedTableView *weakTable = self;
-      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-          AWEFeedTableView *table = weakTable;
-          if (!table || !table.window) return;
-          if (table.isDragging || table.isDecelerating || table.isTracking) return;
-          if (newHeight < 1.0) return;
-          CGFloat y = table.contentOffset.y;
-          CGFloat snapped = (CGFloat)llround(y / newHeight) * newHeight;
-          if (fabs(y - snapped) > 1.0) {
-              [CATransaction begin];
-              [CATransaction setDisableActions:YES];
-              [table setContentOffset:CGPointMake(table.contentOffset.x, snapped) animated:NO];
-              [CATransaction commit];
-          }
-      });
-    });
+    // 落页：第一次用"旧页高"还原页号（此刻 offset 还是旧网格），之后按新页高取整
+    CGFloat gridFrom = (attempt == 0 && oldHeight > 1.0) ? oldHeight : newHeight;
+    CGFloat y = self.contentOffset.y;
+    CGFloat targetY = (CGFloat)llround(y / gridFrom) * newHeight;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (fabs(y - targetY) > 1.0) {
+        [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
+    }
+    BOOL fullScreenNow = DYYYGetBool(@"DYYYEnableFullScreen");
+    for (UITableViewCell *cell in self.visibleCells) {
+        if (fullScreenNow) {
+            DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
+        } else {
+            // 关闭态交还原生：只把 cell 标脏让它自己重排，不由我们摆画面层
+            [cell setNeedsLayout];
+            [cell layoutIfNeeded];
+        }
+        DYYYForceConcernRelayoutInCell((UIView *)cell);
+    }
+    [self dyyy_raiseCurrentPageCellIfNeeded];
+    [CATransaction commit];
+
+    if (attempt < 2) {
+        __weak AWEFeedTableView *weakTable = self;
+        NSTimeInterval delay = (attempt == 0) ? 0.18 : 0.27;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            AWEFeedTableView *table = weakTable;
+            if (!table) return;
+            [table dyyy_reconcileAttempt:attempt + 1 oldHeight:oldHeight newHeight:newHeight];
+        });
+    }
 }
 
 // 全屏时表格比行高多出一条底栏，当前 cell 的画面层向下补满这一截后，
