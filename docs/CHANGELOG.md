@@ -468,3 +468,18 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 **改动**：
 1. `DYYYNormalizePlayerSurfaceInCellView` 增加 `if (!DYYYEnableFullScreen) return;`——**关闭态一行都不碰**；切换收尾时对可见 cell 只做 `setNeedsLayout/layoutIfNeeded`，让抖音自己按原生摆好。
 2. 全屏时把非当前页 cell 压到 `zPosition = -1`（当前页 1），边界帧也不会再闪过下一条画面。
+
+### 追加十三：钳住 setCellHeight + 按实际 cell 高度决定是否重建 + 0.3s 网格兜底（2026-12-31）
+
+**用户实测（追加十二之后）**：
+1. 开→关：前三四个抬到**半屏**，之后稳定在**高出一个底栏**，少数正常；
+2. 关→开：高度正常、但第一个 cell 底栏处闪过下一条；刷几个后出现**回退到前面刷过的视频重新开始**。
+
+**判读**：
+- ① 只接管 getter 不够：宿主自己也会 `setCellHeight:` 存一份 ivar，之后**直接读 ivar** 算分页网格。getter 被我们改成 769、ivar 仍是 852 → 表/偏移一套、宿主网格另一套 → 差一个底栏；页号大时累计到半屏。**必须把写入也钳住。**
+- ② 的"列表回退"是我们的 `reloadData` 触发的（宿主重建后把自己分页位置往回带）。所以改成**只在可见 cell 的实际高度确实不等于新页高时才重建**，其余情况只修偏移。
+
+**改动**：
+1. 新增 `%hook -setCellHeight:`，在接管范围内一律写入 `DYYYFeedPageHeight()`。
+2. `dyyy_invalidateRowHeightsFrom:to:` 先遍历 `visibleCells` 比对实际高度，`stale` 才 `reloadData`。
+3. 收尾后再加一次 0.30s 的网格兜底：若 `contentOffset` 不是页高的整数倍（宿主自己动过），直接 snap 回去（拖动/减速中放行）。

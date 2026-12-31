@@ -8460,13 +8460,22 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
     if (page < 0) page = 0;
     CGFloat targetY = page * newHeight;
 
+    // 先看现实：可见 cell 的实际高度是否已经等于新页高。
+    // 已经对了就别重建（无谓的 reload 会让抖音把自己分页/列表位置往回退）。
+    BOOL stale = NO;
+    for (UITableViewCell *cell in self.visibleCells) {
+        if (fabs(cell.frame.size.height - newHeight) > 0.5) { stale = YES; break; }
+    }
+
     UIViewController *feedVC = [DYYYUtils firstAvailableViewControllerFromView:self];
 
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    DYYYDropFeedPreload(feedVC, self);
-    [self reloadData];
-    [CATransaction commit];
+    if (stale) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        DYYYDropFeedPreload(feedVC, self);
+        [self reloadData];
+        [CATransaction commit];
+    }
 
     dispatch_async(dispatch_get_main_queue(), ^{
       if (!self.window) return;
@@ -8489,6 +8498,23 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
       }
       [self dyyy_raiseCurrentPageCellIfNeeded];
       [CATransaction commit];
+
+      // 宿主在重建后还会自己动一次分页位置：0.3s 后再兜一次网格，把"抬高一个底栏"收掉。
+      __weak AWEFeedTableView *weakTable = self;
+      dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.30 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+          AWEFeedTableView *table = weakTable;
+          if (!table || !table.window) return;
+          if (table.isDragging || table.isDecelerating || table.isTracking) return;
+          if (newHeight < 1.0) return;
+          CGFloat y = table.contentOffset.y;
+          CGFloat snapped = (CGFloat)llround(y / newHeight) * newHeight;
+          if (fabs(y - snapped) > 1.0) {
+              [CATransaction begin];
+              [CATransaction setDisableActions:YES];
+              [table setContentOffset:CGPointMake(table.contentOffset.x, snapped) animated:NO];
+              [CATransaction commit];
+          }
+      });
     });
 }
 
@@ -8560,6 +8586,19 @@ static BOOL DYYYShouldPinFeedRowHeight(UIViewController *vc) {
     if (!DYYYShouldPinFeedRowHeight(self)) return orig;
     CGFloat pageH = DYYYFeedPageHeight();
     return pageH > 1.0 ? pageH : orig;
+}
+
+// 宿主自己也会 setCellHeight: 存一份 ivar，之后直接读 ivar 算分页网格。
+// 只改 getter 改不到它，必须把写入也钳到同一个页高上，否则又出现"差一个底栏"。
+- (void)setCellHeight:(CGFloat)height {
+    if (DYYYShouldPinFeedRowHeight(self)) {
+        CGFloat pageH = DYYYFeedPageHeight();
+        if (pageH > 1.0) {
+            %orig(pageH);
+            return;
+        }
+    }
+    %orig;
 }
 
 - (CGFloat)heightForRowAtIndexPath:(NSIndexPath *)indexPath {
