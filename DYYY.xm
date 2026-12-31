@@ -8280,14 +8280,15 @@ static UIView *DYYYFindFeedVideoSurface(UIView *cellView) {
     return DYYYFindFeedVideoSurfaceInternal(cellView, cellView, cellW, cellH, 0, &bestH);
 }
 
-static void DYYYApplyClip(UIView *view, char *key, BOOL shouldClip) {
+// 放开裁剪：首次调用记下原值，传 restore=YES 时按原值恢复。
+static void DYYYApplyClip(UIView *view, char *key, BOOL restore) {
     if (!view) return;
     NSNumber *before = objc_getAssociatedObject(view, key);
     if (!before) {
         objc_setAssociatedObject(view, key, @(view.clipsToBounds), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         before = @(view.clipsToBounds);
     }
-    BOOL want = shouldClip ? before.boolValue : NO;
+    BOOL want = restore ? before.boolValue : NO;
     if (view.clipsToBounds != want) {
         view.clipsToBounds = want;
     }

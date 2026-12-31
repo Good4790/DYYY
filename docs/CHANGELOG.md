@@ -546,3 +546,45 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 3. 新增 `DYYYInstallHomeFeedFullScreenObserver()`：只在 `DYYYEnableFullScreen` **真的翻转**时，
    0.08s / 0.40s 各刷一次首页可见 cell（`setNeedsLayout` + `layoutIfNeeded`），不重排表格、不动几何。
 4. 关闭态仍然按"关闭时记录到的原生高度"收回，裁剪恢复原值。
+
+## 3.0.2-15 正式版：功能清单（只写修好了什么）
+
+> 本节面向使用者与发布说明，只描述**行为**，不写实现细节。实现过程见上面的「追加一 ~ 追加十七」。
+
+### 首页全屏
+
+- **启用首页全屏**：开启后首页视频铺满整屏，底栏区域透明、视频画面延伸到底栏下沿；关闭后立即回到抖音原生布局。
+- 开启与关闭之间**来回切换不再产生错位**：不再出现视频抬升/下沉一个底栏、抬到半屏、顶部残留上一条视频、切换瞬间闪帧。
+- 该开关只作用于**首页信息流**：个人主页、详情页、搜索结果等页面的布局与原来一致。
+- 与「隐藏底栏底色」共用同一套透明处理，同时开启不冲突。
+
+### 首页底栏
+
+- 底栏底色透明后不再被抖音定时刷回实心黑底。
+- 底栏图标浮在视频之上，不再遮挡画面内容。
+
+### 评论区
+
+- 评论区「展开 N 条回复」那一行右侧的小黑块已修复，列表复用后仍正常。
+- 「评论时间加粗」在两套设置界面里都能找到入口，开启后立即生效。
+
+### 稳定性与适配
+
+- 适配抖音 **41.7.0**：启动不再触发 20 秒看门狗（原来在 `%ctor` 里实化全部类会被系统杀掉）。
+- 新增「兼容性自检 → 适配自检报告」，可直接看到哪些 hook 目标、运行时引用类在当前抖音版本里缺失。
+- 装饰类改名的界面元素改由运行时改绑，抖音改版后不至于整块功能消失。
+- 设置项读取加了一层缓存：改开关立即生效，不再每次读盘，设置页打开与滑动更顺。
+- 详情页从个人主页点开作品时"闪一下"的问题已修复。
+
+### 打包
+
+- 包名固定 `DYYY_3.0.2-15_arm64e.deb`，架构 `iphoneos-arm64e`（arm64 + arm64e 合并），已签名，适配 RootHide / ElleKit。
+
+### 正式版收尾：代码盘点与清理（2026-12-31）
+
+- 删除所有"抢宿主布局"的残留声明：`AWEFeedTableView` 上的 `dyyy_raiseCurrentPageCellIfNeeded` / `dyyy_invalidateRowHeightsFrom:to:`
+  已随实现一起移除（`AwemeHeaders.h` 同步清理）；`AWEFeedTableViewController` 的分页/行高入口保留声明但注明"仅供查证，不要再用它改布局"。
+- `DYYYApplyClip()` 参数改为语义明确的 `restore`（首调记原值，`restore=YES` 时按原值恢复）。
+- 首页全屏相关函数加齐注释：`DYYYFindFeedVideoSurface()`（递归 4 层、几何判据）、`DYYYFillFeedSurfaceInCell()`、
+  `DYYYFillHomeFeedPlayerSurface()`、`DYYYUnclipChainFrom()`、`DYYYRefreshHomeFeedSurfaces()`、`DYYYInstallHomeFeedFullScreenObserver()`。
+- 全量 `make clean && make` 通过，除既有的 `built with an incompatible arm64e ABI compiler`（ld 告警）外无其它告警。

@@ -445,6 +445,8 @@ typedef NS_ENUM(NSUInteger, DYEdgeMode) {
 @property(nonatomic, strong) AWEAwemeModel *model;
 @end
 
+// 说明：首页全屏最终定为"只补 cell 内画面层 + 放开裁剪"，不再接管下面这些分页/行高入口。
+// 保留声明仅作查证参考（41.7.0 实测都存在），代码里不要再依赖它们去改布局。
 @interface AWEFeedTableViewController : UIViewController
 @property (nonatomic, readonly) UITableView *tableView;
 - (double)tableViewBottomInsetForAllPlatform;
@@ -455,8 +457,6 @@ typedef NS_ENUM(NSUInteger, DYEdgeMode) {
 @end
 
 @interface AWEFeedTableView : UITableView
-- (void)dyyy_raiseCurrentPageCellIfNeeded;
-- (void)dyyy_invalidateRowHeightsFrom:(CGFloat)oldHeight to:(CGFloat)newHeight;
 @end
 
 @interface AWEAwemeDetailTableView : UITableView
