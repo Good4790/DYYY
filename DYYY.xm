@@ -8351,15 +8351,32 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
     NSInteger page = (NSInteger)lround(self.contentOffset.y / oldHeight);
     if (page < 0) page = 0;
 
+    // 只做 endUpdates 只能让"将要新建"的行拿到新行高；已经建好并躺在复用池里的 cell
+    // （预加载的那几条）以及它们内部按旧高度居中摆放的画面层，仍然按旧基准显示，
+    // 表现就是"切换后前几条/很多条抬升一个底栏，或者下降半个底栏（=(852-769)/2 的居中差）"。
+    // 一次性重建是唯一能把"可见 cell + 复用池 + 画面层"全部拉到新基准的动作，
+    // 只做一次、目标页偏移保持不动。
+    CGFloat targetY = page * newHeight;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
-    [self beginUpdates];
-    [self endUpdates];
-    CGFloat targetY = page * newHeight;
+    [self reloadData];
     if (fabs(self.contentOffset.y - targetY) > 1.0) {
         [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
     }
     [CATransaction commit];
+
+    // 重建后紧跟一帧再兜一次偏移：宿主会在 reload 后自己动一次 contentOffset
+    __weak AWEFeedTableView *weakTable = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+      AWEFeedTableView *table = weakTable;
+      if (!table) return;
+      if (fabs(table.contentOffset.y - targetY) > 1.0) {
+          [CATransaction begin];
+          [CATransaction setDisableActions:YES];
+          [table setContentOffset:CGPointMake(table.contentOffset.x, targetY) animated:NO];
+          [CATransaction commit];
+      }
+    });
 }
 
 // 全屏时表格比行高多出一条底栏，当前 cell 的画面层向下补满这一截后，
