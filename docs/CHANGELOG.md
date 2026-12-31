@@ -497,3 +497,18 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 1. `dyyy_invalidateRowHeightsFrom:to:` 改为 **`dyyy_reconcileAttempt:oldHeight:newHeight:` 三次幂等对账**（0s / 0.18s / 0.45s），每次检查 `visibleCells` 的实际高度，仍不是新页高就再 `reloadData` 一次；收敛即停，拖动/减速中放行。
 2. 每次对账都调用宿主自己的 `applyTableViewLayoutForAllPlatform`——我们只钳"页高"这一个输入，分页网格/内边距/可见 cell 全交给它重算，比我们手算偏移稳。
 3. 递归声明放到 hook 外的 `AWEFeedTableView (DYYYReconcile)` 分类里（hook 内声明会与 logos 生成的 `%orig` 符号冲突）。
+
+### 追加十五：底部容器改用 transform 固定位移（2026-12-31）
+
+**用户实测（追加十四之后）**：开→关后"上一个视频留一条底栏在顶部""有的视频下沉一个底栏""再刷又变成抬升一个底栏"，
+抬升与正常**来回交替稳定出现**；关→开则是第一个 cell 底栏处灰色填充、之后下沉一个底栏、顶部有上一条的残留，刷下去又突然刷新恢复。
+
+**判读**："抬升/下沉来回交替"= 每个 cell 的位移量各自不同且不稳定。原因是给 `AWEConcernCellLastView` 用的是
+"按已应用偏移记账、只补差额"——**宿主每次布局都会把子视图 frame 重算成原始值**，而记账里还写着"已经应用过 83"，
+于是这次就不再补，位移被"吃掉"；下一次又补上。谁落到哪个状态取决于该 cell 被布局了几次 → 抬升/下沉交替。
+顶部残留一条上一条视频，就是这条 cell 位移少/多了一个底栏后露出的邻格。
+
+**改动**：
+1. `AWEConcernCellLastView -layoutSubviews` 不再逐个改子视图 frame，改为设置**自身 `transform`**
+   （全屏 `translateY = -底栏`，关闭 `identity`）。transform 叠加在布局之上，宿主怎么重排都不会丢，也不存在记账漂移。
+2. `DYYYForceConcernRelayoutInCell()` 同步改成"直接套用 transform"（不再 `layoutIfNeeded`，避免触发整条 cell 重排）。

@@ -7194,26 +7194,31 @@ static Class tabBarButtonClass = nil;
 }
 %end
 
-// 上游写法是"每次布局都把子视图上移一个底栏"——它是在上一帧结果上继续减，
-// 所以每多一次布局就再抬高 83pt：切换开关触发一次布局就抬一个底栏，多来几次就顶到半屏，
-// 关掉开关也不会回来（因为没人把偏移加回去）。这里改成"按已应用偏移记账，只补差额"，
-// 同一次布局重复跑多少次都停在 -83，关掉开关时自动把 83 加回去。
+// 上游写法是"每次布局都把子视图上移一个底栏"——在上一帧结果上继续减，
+// 于是每多一次布局就再抬 83pt，关掉开关也不回位。
+// 之前改成"按已应用偏移记账"，但宿主每次布局都会重算子视图 frame，记账值和现实对不上，
+// 结果是有的 cell 抬 83、有的沉 83（就是你看到的"抬升/下沉来回出现"）。
+// 现在改成 **transform**：它是叠加在布局之上的固定位移，宿主怎么重排都不会丢，
+// 也不存在"记账漂移"。
+static void DYYYApplyConcernTransform(UIView *view) {
+    if (!view) return;
+    CGFloat ty = 0.0;
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) {
+        ty = -gCurrentTabBarHeight;
+    }
+    CGAffineTransform wanted = CGAffineTransformMakeTranslation(0, ty);
+    if (!CGAffineTransformEqualToTransform(view.transform, wanted)) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        view.transform = wanted;
+        [CATransaction commit];
+    }
+}
+
 %hook AWEConcernCellLastView
 - (void)layoutSubviews {
     %orig;
-
-    static char kDYYYConcernAppliedShiftKey;
-    CGFloat desired = (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) ? gCurrentTabBarHeight : 0.0;
-    for (UIView *subview in self.subviews) {
-        NSNumber *appliedValue = objc_getAssociatedObject(subview, &kDYYYConcernAppliedShiftKey);
-        CGFloat applied = appliedValue ? appliedValue.doubleValue : 0.0;
-        CGFloat delta = desired - applied;
-        if (fabs(delta) <= 0.5) continue;
-        CGRect frame = subview.frame;
-        frame.origin.y -= delta;
-        subview.frame = frame;
-        objc_setAssociatedObject(subview, &kDYYYConcernAppliedShiftKey, @(desired), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    DYYYApplyConcernTransform(self);
 }
 %end
 
@@ -8232,8 +8237,7 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 static void DYYYForceConcernViewRelayout(UIView *view, Class concernClass, int depth) {
     if (!view || !concernClass || depth > 6) return;
     if ([view isKindOfClass:concernClass]) {
-        [view setNeedsLayout];
-        [view layoutIfNeeded];
+        DYYYApplyConcernTransform(view);
         return;
     }
     for (UIView *subview in view.subviews) {
