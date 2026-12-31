@@ -38,6 +38,20 @@ static const CGFloat kInvalidAlpha = -1.0;
 static const CGFloat kInvalidHeight = -1.0;
 static CGFloat gGlobalTransparency = kInvalidAlpha;
 static CGFloat gCurrentTabBarHeight = kInvalidHeight;
+
+// 判断某个视图是否位于「首页信息流」里（祖先链上出现 AWEFeedTableView）。
+// 首页全屏开关从此只改外观，凡是要改信息流几何的 hook 都要先过这一关。
+static BOOL DYYYIsInHomeFeedView(UIView *view) {
+    if (!view) return NO;
+    Class feedTableClass = NSClassFromString(@"AWEFeedTableView");
+    if (!feedTableClass) return NO;
+    UIView *cursor = view;
+    for (int i = 0; i < 12 && cursor; i++) {
+        if ([cursor isKindOfClass:feedTableClass]) return YES;
+        cursor = cursor.superview;
+    }
+    return NO;
+}
 static CGFloat originalTabBarHeight = kInvalidHeight;
 static NSString *const kDYYYGlobalTransparencyKey = @"DYYYGlobalTransparency";
 static NSString *const kDYYYGlobalTransparencyDidChangeNotification = @"DYYYGlobalTransparencyDidChangeNotification";
@@ -7670,6 +7684,12 @@ static void DYYYClearFooterSoon(UIView *view) {
         return;
     }
 
+    // 首页信息流里，交互层（文案/按钮容器）高度就是原生整屏高度，不再按开关加减底栏：
+    // 它和表格高度一旦不一致，切换开关后就会看到文案/画面被顶到半屏、下方留白。
+    if (DYYYIsInHomeFeedView(self.view)) {
+        return;
+    }
+
     UIViewController *directParentVC = self.parentViewController;
     UIViewController *parentVC = directParentVC;
     int maxIterations = 3;
@@ -7915,7 +7935,7 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYIsInHomeFeedView(self.view)) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
             CGRect frame = contentView.frame;
@@ -7992,7 +8012,7 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYIsInHomeFeedView(self.view)) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
             CGRect frame = contentView.frame;
@@ -8073,15 +8093,15 @@ static void DYYYClearFooterSoon(UIView *view) {
     // 把 superview 标脏，于是 布局 → 改 frame → superview 再布局 形成回环，
     // 真机上表现为切换开关后第一条/第二条视频错位、滑一会儿才好，重则主线程一直布局
     // 退不出后台（process-exit watchdog）。
-    if (gCurrentTabBarHeight <= 0 && !DYYYGetBool(@"DYYYEnableFullScreen")) return;
-    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
-        UIWindow *keyWindow = [DYYYUtils getActiveWindow];
-        if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) return;
-    }
+    // 「首页全屏」开关只改底栏外观，不再改信息流任何几何：表格高度永远等于
+    // 父容器高 - 底栏高（原生值）。这样切换开关不会触发一次重排，也就没有
+    // "已存在的 cell 还按旧行高摆放"导致的抬升/半屏/灰条。
+    if (gCurrentTabBarHeight <= 0) return;
+    UIWindow *keyWindow = [DYYYUtils getActiveWindow];
+    if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) return;
     UIView *host = self.superview;
     if (!host) return;
-    CGFloat target = host.frame.size.height;
-    if (!DYYYGetBool(@"DYYYEnableFullScreen")) target -= gCurrentTabBarHeight;
+    CGFloat target = host.frame.size.height - gCurrentTabBarHeight;
     if (target <= 0) return;
     if (fabs(self.frame.size.height - target) <= 0.5) return;
 

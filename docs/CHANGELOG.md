@@ -324,3 +324,17 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - 不新增任何重排调用（不 `reloadRows`、不 `beginUpdates`、不改 cell.frame、不做行高接管），保持回退版的信息流几何不变。
 
 **为什么不再动 cell**：已有三次 watchdog 证明"切换时重建可见 cell"在本机不可行。本轮只消除回环本身，让表格高度切换变成一次性的、幂等的写。
+
+### 追加二：首页全屏开关改为「只改外观」（2026-12-31，用户选定方向）
+
+**真机现象**：不切换时正常；开→关、关→开任一方向切换后，视频画面被顶到上半屏，下方整片纯深灰（IMG_2425）。
+
+**结论**：只要开关改变信息流几何，可见的旧 cell 就必然带着旧基准渲染，而重建 cell 的三条路（`reloadRows` / `beginUpdates` / 改 `cell.frame`）在本机都已触发过 watchdog。所以按用户选择，**首页全屏不再改任何几何**。
+
+**改动（三处 + 一个判据函数）**：
+- 新增 `DYYYIsInHomeFeedView(view)`：沿 superview 链最多 12 层找 `AWEFeedTableView`，作为"是否首页信息流"的判据。
+- `AWEFeedTableView -layoutSubviews`：高度恒为「父容器高 - 底栏高」（原生值），不再看开关；保留"值没变就不写"的幂等守卫。
+- `AWEPlayInteractionViewController -viewDidLayoutSubviews`：首页信息流里直接返回，交互层（文案/按钮容器）保持原生整屏高度，不再按开关加减底栏。
+- `AWEDPlayerFeedPlayerViewController` / `AWEDPlayerViewController_Merge` 的 `contentView` 拉伸：首页信息流里跳过（原来会把画面层拉到 852，而表格仍是 769，二者打架）。
+
+**代价**：开启全屏时视频画面不再向上增高一条底栏；开关只影响底栏外观（背景/图标）。**收益**：切换不再触发任何重排，抬升、半屏、灰条、卡死从结构上不可能再出现。
