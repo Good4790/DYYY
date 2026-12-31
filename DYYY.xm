@@ -7931,10 +7931,82 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 %end
 
+
+// ---- 首页全屏：把播放器画面层补到屏高，靠"不裁剪 + 底栏透明"露出底栏那一截 ----
+static char kDYYYPlayerSurfaceNativeKey;
+
+static BOOL DYYYViewIsInHomeFeedTable(UIView *view) {
+    Class feedTableClass = %c(AWEFeedTableView);
+    if (!feedTableClass) return NO;
+    CGFloat screenW = [UIScreen mainScreen].bounds.size.width;
+    for (UIView *cursor = view.superview; cursor; cursor = cursor.superview) {
+        if ([cursor isKindOfClass:feedTableClass]) {
+            return fabs(cursor.frame.origin.y) <= 1.0 && fabs(cursor.bounds.size.width - screenW) <= 2.0;
+        }
+    }
+    return NO;
+}
+
+static void DYYYUnclipChainFrom(UIView *view) {
+    int guard = 0;
+    for (UIView *cursor = view; cursor && guard < 12; cursor = cursor.superview, guard++) {
+        if (cursor.clipsToBounds) {
+            cursor.clipsToBounds = NO;
+        }
+    }
+}
+
+static void DYYYFillHomeFeedPlayerSurface(UIView *contentView) {
+    if (!contentView) return;
+    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    if (screenH <= 0.0) return;
+
+    BOOL on = DYYYGetBool(@"DYYYEnableFullScreen");
+    CGFloat h = contentView.frame.size.height;
+    NSNumber *nativeNum = objc_getAssociatedObject(contentView, &kDYYYPlayerSurfaceNativeKey);
+
+    if (!on) {
+        if (h < screenH - 0.5) {
+            // 宿主刚摆好的原生高度：记下来，下次全屏时按它收回
+            if (!nativeNum || fabs(nativeNum.doubleValue - h) > 0.5) {
+                objc_setAssociatedObject(contentView, &kDYYYPlayerSurfaceNativeKey, @(h), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        } else if (nativeNum && fabs(h - nativeNum.doubleValue) > 0.5) {
+            CGRect f = contentView.frame;
+            f.size.height = nativeNum.doubleValue;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            contentView.frame = f;
+            [CATransaction commit];
+        }
+        return;
+    }
+
+    if (h < screenH - 0.5) {
+        if (!nativeNum) {
+            objc_setAssociatedObject(contentView, &kDYYYPlayerSurfaceNativeKey, @(h), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        CGRect f = contentView.frame;
+        f.origin.y = 0.0;
+        f.size.height = screenH;
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        contentView.frame = f;
+        [CATransaction commit];
+        DYYYUnclipChainFrom(contentView.superview);
+    }
+}
+
 %hook AWEDPlayerFeedPlayerViewController
 
 - (void)viewDidLayoutSubviews {
     %orig;
+    if ([self respondsToSelector:@selector(contentView)] && DYYYViewIsInHomeFeedTable(self.view)) {
+        // 首页：不碰表格/cell 几何，只把画面层补到屏高
+        DYYYFillHomeFeedPlayerSurface([(id)self contentView]);
+        return;
+    }
+
     if (DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYIsInHomeFeedView(self.view)) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
@@ -8012,6 +8084,12 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
+    if ([self respondsToSelector:@selector(contentView)] && DYYYViewIsInHomeFeedTable(self.view)) {
+        // 首页：不碰表格/cell 几何，只把画面层补到屏高
+        DYYYFillHomeFeedPlayerSurface([(id)self contentView]);
+        return;
+    }
+
     if (DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYIsInHomeFeedView(self.view)) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
@@ -8115,6 +8193,52 @@ static void DYYYClearFooterSoon(UIView *view) {
 %end
 
 
+
+// 开关切换后主动刷一次首页可见 cell：不重排表格，只让它们自己重新走一遍布局，
+// 这样"补画面层"能立刻生效，不用等宿主下一次布局。
+static void DYYYRefreshHomeFeedSurfaces(void) {
+    Class feedTableClass = %c(AWEFeedTableView);
+    UIWindow *window = [DYYYUtils getActiveWindow];
+    if (!feedTableClass || !window) return;
+    CGFloat screenW = [UIScreen mainScreen].bounds.size.width;
+    NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:window];
+    int guard = 0;
+    while (stack.count > 0 && guard++ < 2000) {
+        UIView *view = stack.lastObject;
+        [stack removeLastObject];
+        if ([view isKindOfClass:feedTableClass] && fabs(view.frame.origin.y) <= 1.0 && fabs(view.bounds.size.width - screenW) <= 2.0) {
+            UITableView *table = (UITableView *)view;
+            for (UITableViewCell *cell in table.visibleCells) {
+                [cell setNeedsLayout];
+                [cell layoutIfNeeded];
+            }
+            return;
+        }
+        [stack addObjectsFromArray:view.subviews];
+    }
+}
+
+// 只在"首页全屏"这个开关真的翻转时才刷一次，别的设置变化一律不理
+__attribute__((constructor)) static void DYYYInstallHomeFeedFullScreenObserver(void) {
+    static BOOL lastValue = NO;
+    static BOOL initialized = NO;
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
+                                                      object:nil
+                                                       queue:nil
+                                                  usingBlock:^(NSNotification *_Nonnull note) {
+                                                    BOOL now = DYYYGetBool(@"DYYYEnableFullScreen");
+                                                    if (initialized && now == lastValue) return;
+                                                    lastValue = now;
+                                                    initialized = YES;
+                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                      DYYYRefreshHomeFeedSurfaces();
+                                                    });
+                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.40 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                                                      DYYYRefreshHomeFeedSurfaces();
+                                                    });
+                                                  }];
+}
+
 // ---- 首页全屏：只把 cell 里的画面层向下补满，不碰表格与 cell 的任何几何 ----
 // 判据用几何、不认类名（同版本里画面层类名换过好几轮）：
 //   满宽（≈cell 宽）+ 顶部在 0 + 高度比 cell 矮（差额 ≈ 一条底栏）。
@@ -8124,22 +8248,36 @@ static char kDYYYSurfaceNativeHeightKey;
 static char kDYYYCellClipBeforeKey;
 static char kDYYYTableClipBeforeKey;
 
+static UIView *DYYYFindFeedVideoSurfaceInternal(UIView *root, UIView *container, CGFloat cellW, CGFloat cellH, int depth, CGFloat *bestHOut) {
+    if (!container || depth > 4) return nil;
+    UIView *best = nil;
+    for (UIView *sub in container.subviews) {
+        CGRect f = [sub convertRect:sub.bounds toView:root];
+        if (f.origin.y < -2.0 || f.origin.y > 4.0) continue;
+        if (fabs(f.size.width - cellW) > 3.0) continue;
+        if (f.size.height > cellH + 4.0) continue;
+        if (f.size.height < cellH - 220.0) continue;   // 太矮的（进度条/图钉条）不要
+        if (f.size.height > *bestHOut) {
+            *bestHOut = f.size.height;
+            best = sub;
+        }
+        CGFloat childBest = 0.0;
+        UIView *child = DYYYFindFeedVideoSurfaceInternal(root, sub, cellW, cellH, depth + 1, &childBest);
+        if (child && childBest > *bestHOut) {
+            *bestHOut = childBest;
+            best = child;
+        }
+    }
+    return best;
+}
+
 static UIView *DYYYFindFeedVideoSurface(UIView *cellView) {
     if (!cellView) return nil;
     CGFloat cellW = cellView.bounds.size.width;
     CGFloat cellH = cellView.bounds.size.height;
     if (cellW <= 1.0 || cellH <= 1.0) return nil;
-    UIView *best = nil;
     CGFloat bestH = 0.0;
-    for (UIView *sub in cellView.subviews) {
-        CGRect f = sub.frame;
-        if (f.origin.y > 2.0) continue;
-        if (fabs(f.size.width - cellW) > 3.0) continue;
-        if (f.size.height > cellH + 4.0) continue;
-        if (f.size.height < cellH - 200.0) continue;   // 太矮的（进度条/图钉条）不要
-        if (f.size.height > bestH) { bestH = f.size.height; best = sub; }
-    }
-    return best;
+    return DYYYFindFeedVideoSurfaceInternal(cellView, cellView, cellW, cellH, 0, &bestH);
 }
 
 static void DYYYApplyClip(UIView *view, char *key, BOOL shouldClip) {

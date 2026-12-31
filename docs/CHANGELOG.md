@@ -527,3 +527,22 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - 底栏透明拦截保留（`selectedItemTypeShouldShouldTabBarBackgroundColorFill` / `setTabBarBackgroundColorFill:` 系列 / `AWETabBarSkinContainerView -setHidden:`）。
 
 **已删除**（都是抢宿主布局的）：`AWEFeedTableView -setFrame:` 补高、表高写入、`AWEFeedTableViewController` 行高源接管（getter+setter）、`dyyy_invalidateRowHeightsFrom:to:` / `dyyy_reconcileAttempt` 三次对账、`cancelPreload*` 清池、`AWEConcernCellLastView` 位移（transform 版）。
+
+### 追加十七：画面层补满双路生效 + 开关翻转即刷新（2026-12-31）
+
+**用户实测（追加十六之后）**：开→关**彻底正常**；关→开全屏没生效（底栏仍黑、视频没补），只有底栏透明生效，
+而且视频高度完全不再异常。→ 说明"退出切排战场"是对的方向，剩下的只是**执行路径没跑到**。
+
+**没跑到的两个原因**：
+1. 补画面层只写在 cell 的 `layoutSubviews`，而切换开关本身**不会触发**任何 cell 重排 → 一次都没执行；
+2. 画面层不一定挂在 cell 的直接子视图上，只扫一层找不到。
+
+**改动**：
+1. `DYYYFindFeedVideoSurface()` 改成**递归 4 层**按几何找（满宽 + 顶在 0 + 高度与 cell 差不超过 220pt，取最大者），
+   并把子视图坐标 `convertRect:toView:` 到 cell 坐标系再判断。
+2. 播放器侧双路兜底：`AWEDPlayerFeedPlayerViewController` / `AWEDPlayerViewController_Merge` 的
+   `viewDidLayoutSubviews` 里，首页分支直接 `DYYYFillHomeFeedPlayerSurface(self.contentView)`
+   （补到屏高、origin.y=0、并沿父链放开 `clipsToBounds`）。
+3. 新增 `DYYYInstallHomeFeedFullScreenObserver()`：只在 `DYYYEnableFullScreen` **真的翻转**时，
+   0.08s / 0.40s 各刷一次首页可见 cell（`setNeedsLayout` + `layoutIfNeeded`），不重排表格、不动几何。
+4. 关闭态仍然按"关闭时记录到的原生高度"收回，裁剪恢复原值。
