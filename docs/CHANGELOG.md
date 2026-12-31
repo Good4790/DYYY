@@ -377,3 +377,13 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - 开关变化统一由 `DYYYHandleAllFeedModes()` 分派：开→对齐，关→释放；触发点包括开关写入（`NSUserDefaultsDidChangeNotification`，0.30s 延时 + 0.4s 节流）、`applyTableViewLayoutForAllPlatform`、`viewWillAppear`、`viewDidAppear`（+0.15s 再兜一次）。
 
 **代价（如实记录）**：关闭全屏的那一下，当前页会被宿主重建一次，视频可能重载/闪一下。这是"回归原生"的必然代价；换来的是一条干净规则：**全屏期间的一切几何都由我们负责，关掉之后一条都不留**。
+
+### 追加六：回到上游 huami 思路 + 41.7.0 核对（2026-12-31）
+
+按用户要求，放弃"接管行高源 + 重建"的重方案，回到上游 3.0.2 的最小几何，并只修上游自身的两个缺陷：
+
+1. **表高变化后补一次行高失效**（上游缺）：`dyyy_invalidateRowHeightsFrom:to:` 做 `beginUpdates/endUpdates` + 偏移落回 `页号 × 新表高`；仅在表高真的变化时触发一次，拖动/减速中不动。
+2. **`AWEConcernCellLastView` 累加漂移修掉**（上游 bug）：从"每次布局再减一个底栏"改成"按已应用偏移记账、只补差额"，关掉开关自动加回来。
+3. 画面层补"收回"分支；底栏透明继续按方法拦截；全屏时提升当前页 cell 的 `layer.zPosition`，避免底部露下一条。
+
+核对文档见 `docs/首页全屏-41.7.0核对.md`（类与选择子在 41.7.0 的命中表）。

@@ -454,7 +454,9 @@ typedef NS_ENUM(NSUInteger, DYEdgeMode) {
 - (void)applyTableViewLayoutForAllPlatform;
 @end
 
-@interface AWEFeedTableView : UIView
+@interface AWEFeedTableView : UITableView
+- (void)dyyy_raiseCurrentPageCellIfNeeded;
+- (void)dyyy_invalidateRowHeightsFrom:(CGFloat)oldHeight to:(CGFloat)newHeight;
 @end
 
 @interface AWEAwemeDetailTableView : UITableView

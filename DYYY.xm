@@ -88,194 +88,6 @@ static BOOL DYYYFullScreenAppliesToFeedVC(AWEFeedTableViewController *feedVC) {
     return YES;
 }
 
-// 把首页表格从"少一条底栏"补到整屏；行高源已经交给 cellHeight 系列，
-// 这里只负责把表高和已存在 cell 的行高对齐（宿主做不到，必须我们兜一次）。
-static CGFloat DYYYFeedTargetRowHeight(void) {
-    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-    if (screenH <= 0.0) return 0.0;
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) return screenH;
-    if (gCurrentTabBarHeight > 0.0) return screenH - gCurrentTabBarHeight;
-    return 0.0;
-}
-
-// 把表格与已存在 cell 的行高统一到"当前基准"（全屏=屏高，关=屏高-底栏）。
-// 两个方向都要做：开→关 时如果只补表高不管老 cell，就会看到视频被顶到上半屏、
-// 下方整片灰（IMG_2426）。宿主自己不会因为 delegate 返回值变了就丢弃行高缓存，
-// 必须我们调一次 endUpdates 让它按新基准重排。
-static void DYYYReconcileFeedRowHeight(AWEFeedTableViewController *feedVC) {
-    if (!feedVC) return;
-    if (DYYYIsInDetailVideoPage(feedVC)) return;
-    if (!DYYYIsPortraitScreenAndView(feedVC)) return;
-    CGFloat target = DYYYFeedTargetRowHeight();
-    if (target <= 0.0) return;
-    if (![feedVC respondsToSelector:@selector(tableView)]) return;
-    UITableView *tv = feedVC.tableView;
-    if (![tv isKindOfClass:[UITableView class]] || !tv.window) return;
-
-    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-    CGFloat alt = DYYYGetBool(@"DYYYEnableFullScreen") ? (screenH - gCurrentTabBarHeight) : screenH;
-
-    BOOL tableMismatch = NO;
-    if (fabs(tv.frame.origin.y) <= 1.0 && tv.frame.size.height > 0.0 && fabs(tv.frame.size.height - target) > 1.0) {
-        // 只接受"两种基准之间"的差异，别去动半屏/弹窗/自定义尺寸
-        if (fabs(tv.frame.size.height - alt) <= 1.0 || (gCurrentTabBarHeight > 0 && fabs(tv.frame.size.height - (screenH - gCurrentTabBarHeight)) <= 1.0)) {
-            tableMismatch = YES;
-        }
-    }
-
-    NSIndexPath *anchorIndex = nil;
-    BOOL cellMismatch = NO;
-    for (UITableViewCell *cell in tv.visibleCells) {
-        CGFloat h = cell.frame.size.height;
-        if (h <= 0.0) continue;
-        if (fabs(h - target) <= 1.0) continue;
-        BOOL inEitherGrid = (fabs(h - screenH) <= 1.0) || (gCurrentTabBarHeight > 0 && fabs(h - (screenH - gCurrentTabBarHeight)) <= 1.0);
-        if (!inEitherGrid) continue;
-        cellMismatch = YES;
-        anchorIndex = [tv indexPathForCell:cell];
-        break;
-    }
-
-    if (anchorIndex == nil) {
-        // 可见 cell 都对：锚点取当前页号
-        NSInteger row = (NSInteger)lround(tv.contentOffset.y / target);
-        if (row < 0) row = 0;
-        anchorIndex = [NSIndexPath indexPathForRow:row inSection:0];
-    }
-
-    if (!tableMismatch && !cellMismatch) return;
-
-    // 先按旧基准算出"当前在第几页"，再换算到新基准，避免换基准后整页错位
-    CGFloat oldStep = cellMismatch ? ((fabs(screenH - target) > 1.0) ? screenH : target) : target;
-    NSInteger page = oldStep > 1.0 ? (NSInteger)lround(tv.contentOffset.y / oldStep) : anchorIndex.row;
-    if (page < 0) page = 0;
-
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    if (tableMismatch) {
-        CGRect f = tv.frame;
-        f.size.height = target;
-        tv.frame = f;
-    }
-    [tv beginUpdates];
-    [tv endUpdates];
-    CGFloat targetY = page * target;
-    if (fabs(tv.contentOffset.y - targetY) > 1.0) {
-        [tv setContentOffset:CGPointMake(tv.contentOffset.x, targetY) animated:NO];
-    }
-    [CATransaction commit];
-}
-
-// 递归找首页信息流 VC（只取在窗口里的），开关变化后即时对齐
-static void DYYYReconcileAllFeedTablesInVC(UIViewController *vc, int depth) {
-    if (!vc || depth > 8) return;
-    Class feedVCClass = NSClassFromString(@"AWEFeedTableViewController");
-    if (feedVCClass && [vc isKindOfClass:feedVCClass]) {
-        if (vc.isViewLoaded && vc.view.window) {
-            DYYYReconcileFeedRowHeight((AWEFeedTableViewController *)vc);
-        }
-    }
-    for (UIViewController *child in vc.childViewControllers) {
-        DYYYReconcileAllFeedTablesInVC(child, depth + 1);
-    }
-    UIViewController *presented = vc.presentedViewController;
-    if (presented) {
-        DYYYReconcileAllFeedTablesInVC(presented, depth + 1);
-    }
-}
-
-// 关闭首页全屏：不跟几何较劲，直接把当前信息流交回抖音重建一次。
-// 理由：表格行高、cell 内部画面层都是按 852 建好的对象，宿主不会因为我们"放开"
-// 就自己回到 769；只有让宿主重新建 cell（reloadData），才会以原生基准出生。
-static void DYYYReleaseFeedTableToNative(AWEFeedTableViewController *feedVC) {
-    if (!feedVC) return;
-    if (DYYYIsInDetailVideoPage(feedVC)) return;
-    if (!DYYYIsPortraitScreenAndView(feedVC)) return;
-    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-    if (screenH <= 0.0) return;
-    if (gCurrentTabBarHeight <= 0.0) return;
-    CGFloat nativeHeight = screenH - gCurrentTabBarHeight;
-    if (nativeHeight <= 0.0) return;
-    if (![feedVC respondsToSelector:@selector(tableView)]) return;
-    UITableView *tv = feedVC.tableView;
-    if (![tv isKindOfClass:[UITableView class]] || !tv.window) return;
-
-    BOOL stale = (fabs(tv.frame.size.height - screenH) <= 1.0);
-    if (!stale) {
-        for (UITableViewCell *cell in tv.visibleCells) {
-            if (cell.frame.size.height > 0.0 && fabs(cell.frame.size.height - screenH) <= 1.0) {
-                stale = YES;
-                break;
-            }
-        }
-    }
-
-    if (!stale) {
-        // 没有全屏残留，只把表高放回原生值，不做任何重建
-        if (fabs(tv.frame.size.height - nativeHeight) > 1.0) {
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            CGRect f = tv.frame;
-            f.size.height = nativeHeight;
-            tv.frame = f;
-            [CATransaction commit];
-        }
-        return;
-    }
-
-    NSInteger page = (NSInteger)lround(tv.contentOffset.y / screenH);
-    if (page < 0) page = 0;
-
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    CGRect tf = tv.frame;
-    tf.size.height = nativeHeight;
-    tv.frame = tf;
-    [CATransaction commit];
-
-    // 交回宿主：重新建行（原生基准），随后把偏移落回同一页
-    [tv reloadData];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      CGFloat targetY = page * nativeHeight;
-      if (fabs(tv.contentOffset.y - targetY) > 1.0) {
-          [CATransaction begin];
-          [CATransaction setDisableActions:YES];
-          [tv setContentOffset:CGPointMake(tv.contentOffset.x, targetY) animated:NO];
-          [CATransaction commit];
-      }
-    });
-}
-
-static void DYYYHandleFeedModeForVC(UIViewController *vc) {
-    if (!vc) return;
-    Class feedVCClass = NSClassFromString(@"AWEFeedTableViewController");
-    if (feedVCClass && [vc isKindOfClass:feedVCClass]) {
-        if (vc.isViewLoaded && vc.view.window) {
-            if (DYYYGetBool(@"DYYYEnableFullScreen")) {
-                DYYYReconcileFeedRowHeight((AWEFeedTableViewController *)vc);
-            } else {
-                DYYYReleaseFeedTableToNative((AWEFeedTableViewController *)vc);
-            }
-        }
-    }
-}
-
-static void DYYYHandleFeedModeInVC(UIViewController *vc, int depth) {
-    if (!vc || depth > 8) return;
-    DYYYHandleFeedModeForVC(vc);
-    for (UIViewController *child in vc.childViewControllers) {
-        DYYYHandleFeedModeInVC(child, depth + 1);
-    }
-    if (vc.presentedViewController) {
-        DYYYHandleFeedModeInVC(vc.presentedViewController, depth + 1);
-    }
-}
-
-static void DYYYHandleAllFeedModes(void) {
-    UIWindow *win = [DYYYUtils getActiveWindow];
-    if (!win || !win.rootViewController) return;
-    DYYYHandleFeedModeInVC(win.rootViewController, 0);
-}
 static CGFloat originalTabBarHeight = kInvalidHeight;
 static NSString *const kDYYYGlobalTransparencyKey = @"DYYYGlobalTransparency";
 static NSString *const kDYYYGlobalTransparencyDidChangeNotification = @"DYYYGlobalTransparencyDidChangeNotification";
@@ -7382,16 +7194,25 @@ static Class tabBarButtonClass = nil;
 }
 %end
 
+// 上游写法是"每次布局都把子视图上移一个底栏"——它是在上一帧结果上继续减，
+// 所以每多一次布局就再抬高 83pt：切换开关触发一次布局就抬一个底栏，多来几次就顶到半屏，
+// 关掉开关也不会回来（因为没人把偏移加回去）。这里改成"按已应用偏移记账，只补差额"，
+// 同一次布局重复跑多少次都停在 -83，关掉开关时自动把 83 加回去。
 %hook AWEConcernCellLastView
 - (void)layoutSubviews {
     %orig;
 
-    if (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) {
-        for (UIView *subview in self.subviews) {
-            CGRect frame = subview.frame;
-            frame.origin.y -= gCurrentTabBarHeight;
-            subview.frame = frame;
-        }
+    static char kDYYYConcernAppliedShiftKey;
+    CGFloat desired = (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) ? gCurrentTabBarHeight : 0.0;
+    for (UIView *subview in self.subviews) {
+        NSNumber *appliedValue = objc_getAssociatedObject(subview, &kDYYYConcernAppliedShiftKey);
+        CGFloat applied = appliedValue ? appliedValue.doubleValue : 0.0;
+        CGFloat delta = desired - applied;
+        if (fabs(delta) <= 0.5) continue;
+        CGRect frame = subview.frame;
+        frame.origin.y -= delta;
+        subview.frame = frame;
+        objc_setAssociatedObject(subview, &kDYYYConcernAppliedShiftKey, @(desired), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
 %end
@@ -8401,61 +8222,6 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 
 %end
 
-%hook AWEFeedTableViewController
-
-// 四个行高/底距源：全屏时统一成整屏高。行高源一改，新建 cell 天生就是 852，
-// 不会再出现"表 852、行 769"混排——这才是"切换后抬升/半屏/灰条"的真正根源。
-- (double)tableViewBottomInsetForAllPlatform {
-    if (DYYYFullScreenAppliesToFeedVC(self)) {
-        return 0.0;
-    }
-    return %orig;
-}
-
-- (double)cellHeight {
-    if (DYYYFullScreenAppliesToFeedVC(self)) {
-        CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-        if (screenH > 0.0) return screenH;
-    }
-    return %orig;
-}
-
-- (double)tableView:(id)tableView heightForRowAtIndexPath:(id)indexPath {
-    if (DYYYFullScreenAppliesToFeedVC(self)) {
-        CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-        if (screenH > 0.0) return screenH;
-    }
-    return %orig;
-}
-
-- (double)smartSlidePageSnapCellHeightForIndex:(long long)index {
-    if (DYYYFullScreenAppliesToFeedVC(self)) {
-        CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-        if (screenH > 0.0) return screenH;
-    }
-    return %orig;
-}
-
-// 宿主算完布局后再兜一次：表高补齐 + 老 cell 行高对齐 + 偏移落到整页网格
-- (void)applyTableViewLayoutForAllPlatform {
-    %orig;
-    DYYYHandleAllFeedModes();
-}
-
-- (void)viewWillAppear:(BOOL)animated {
-    %orig;
-    DYYYHandleAllFeedModes();
-}
-
-- (void)viewDidAppear:(BOOL)animated {
-    %orig;
-    DYYYHandleAllFeedModes();
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      DYYYHandleAllFeedModes();
-    });
-}
-
-%end
 
 %hook AWEFeedTableView
 
@@ -8504,7 +8270,12 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 
     if (target <= 0.0) return;
     // 值没变就不写：同一个值反复 setFrame 会把 superview 标脏，形成布局回环
-    if (fabs(self.frame.size.height - target) <= 0.5) return;
+    if (fabs(self.frame.size.height - target) <= 0.5) {
+        [self dyyy_raiseCurrentPageCellIfNeeded];
+        return;
+    }
+
+    CGFloat oldHeight = self.frame.size.height;
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -8512,6 +8283,68 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
     frame.size.height = target;
     self.frame = frame;
     [CATransaction commit];
+    [self dyyy_raiseCurrentPageCellIfNeeded];
+
+    // huami 思路的前提是"行高跟着表高走"（宿主用表高算行高）。但 UIKit 不会因为表高变了
+    // 就丢弃已缓存的行高，于是老 cell 仍是旧基准 —— 这就是切换后抬一个底栏的来源。
+    // 表高每变一次，就补一次行高失效 + 把偏移落回整页网格（只做一次，不在布局里递归）。
+    if (fabs(oldHeight - target) > 0.5 && self.window) {
+        __weak AWEFeedTableView *weakSelf = self;
+        dispatch_async(dispatch_get_main_queue(), ^{
+          AWEFeedTableView *strongSelf = weakSelf;
+          if (!strongSelf) return;
+          [strongSelf dyyy_invalidateRowHeightsFrom:oldHeight to:target];
+        });
+    }
+}
+
+- (void)dyyy_invalidateRowHeightsFrom:(CGFloat)oldHeight to:(CGFloat)newHeight {
+    if (oldHeight <= 1.0 || newHeight <= 1.0) return;
+    if (fabs(oldHeight - newHeight) <= 0.5) return;
+    if (!self.window || self.isDragging || self.isDecelerating || self.isTracking) return;
+
+    NSInteger page = (NSInteger)lround(self.contentOffset.y / oldHeight);
+    if (page < 0) page = 0;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [self beginUpdates];
+    [self endUpdates];
+    CGFloat targetY = page * newHeight;
+    if (fabs(self.contentOffset.y - targetY) > 1.0) {
+        [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
+    }
+    [CATransaction commit];
+}
+
+// 全屏时表格比行高多出一条底栏，当前 cell 的画面层向下补满这一截后，
+// 会被"下一条 cell"盖住（表现为底部露出下一个视频的一小条）。
+// 只调整绘制层级，不动任何几何：把当前页 cell 提上来即可。
+- (void)dyyy_raiseCurrentPageCellIfNeeded {
+    BOOL fullScreen = DYYYGetBool(@"DYYYEnableFullScreen");
+    CGFloat pageHeight = 0.0;
+    if (fullScreen) {
+        pageHeight = [UIScreen mainScreen].bounds.size.height;
+        if (gCurrentTabBarHeight > 0 && fabs(self.frame.size.height - pageHeight) > 1.0) {
+            pageHeight = self.frame.size.height;
+        }
+    } else if (gCurrentTabBarHeight > 0) {
+        pageHeight = self.frame.size.height;
+        if (pageHeight <= 0.0) pageHeight = [UIScreen mainScreen].bounds.size.height - gCurrentTabBarHeight;
+    }
+    if (pageHeight <= 0.0) return;
+    NSInteger currentRow = (NSInteger)lround(self.contentOffset.y / pageHeight);
+    for (UITableViewCell *cell in self.visibleCells) {
+        NSIndexPath *indexPath = [self indexPathForCell:cell];
+        if (!indexPath) continue;
+        CGFloat wanted = fullScreen && (indexPath.row == currentRow) ? 1.0 : 0.0;
+        if (fabs(cell.layer.zPosition - wanted) > 0.01) {
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            cell.layer.zPosition = wanted;
+            [CATransaction commit];
+        }
+    }
 }
 
 %end
@@ -10217,21 +10050,6 @@ static void DYYYInstallAdaptiveHiders(void) {
 }
 
 %ctor {
-    // 开关一改（不管在设置页还是浮窗里）就对齐一次信息流行高基准：
-    // 开→关 时宿主不会因为 delegate 返回值变了就丢弃行高缓存，必须我们兜一次。
-    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
-                                                      object:nil
-                                                       queue:nil
-                                                  usingBlock:^(NSNotification *_Nonnull note) {
-                                                    static CFAbsoluteTime lastRun = 0;
-                                                    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
-                                                    if (now - lastRun < 0.4) return;
-                                                    lastRun = now;
-                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
-                                                                   dispatch_get_main_queue(), ^{
-                                                                     DYYYHandleAllFeedModes();
-                                                                   });
-                                                  }];
     // 加固：启动时后台扫描一遍全部依赖类，缺失清单在设置页「兼容性自检」可见
     [DYYYCompat runScanIfNeeded];
     // 41.7.0 自适应挂载：候选类运行时校验后挂载，结果见「兼容性自检」第四段
