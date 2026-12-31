@@ -39,55 +39,19 @@ static const CGFloat kInvalidHeight = -1.0;
 static CGFloat gGlobalTransparency = kInvalidAlpha;
 static CGFloat gCurrentTabBarHeight = kInvalidHeight;
 
-// ---- 首页全屏：几何实现照搬 2Vrkswz/DYYY_Re（行高源与表高一起改，二者不打架） ----
-
-// 是否在详情/主页/直播等"自带全屏"的页面里：这些页面绝不能再套首页全屏几何。
-static BOOL DYYYIsInDetailVideoPage(UIViewController *vc) {
-    if (!vc) return NO;
-    Class detailTableVC = %c(AWEAwemeDetailTableViewController);
-    Class detailCellVC = %c(AWEAwemeDetailCellViewController);
-    Class mixDetailVC = NSClassFromString(@"AWEMixVideoPanelDetailTableViewController");
-    Class remoteFeedVC = %c(AFDPlayRemoteFeedTableViewController);
-
-    UIViewController *cur = vc;
-    for (int depth = 0; cur && depth < 10; depth++) {
-        if ((detailTableVC && [cur isKindOfClass:detailTableVC]) || (detailCellVC && [cur isKindOfClass:detailCellVC]) || (mixDetailVC && [cur isKindOfClass:mixDetailVC]) ||
-            (remoteFeedVC && [cur isKindOfClass:remoteFeedVC])) {
-            return YES;
-        }
-        NSString *clsName = NSStringFromClass([cur class]);
-        if ([clsName containsString:@"AwemeDetail"] || [clsName containsString:@"DetailTableViewController"] || [clsName containsString:@"UserHomeViewController"] ||
-            [clsName containsString:@"ProfileViewController"] || [clsName containsString:@"IMFeed"] || [clsName containsString:@"ChatVideo"] || [clsName containsString:@"Story25"] ||
-            [clsName containsString:@"AWEStoryPlaySwiftImpl"] || [clsName containsString:@"StoryDetail"] || [clsName containsString:@"MomentDetail"] ||
-            [clsName containsString:@"CloseFriendsMoment"] || [clsName containsString:@"POIDetail"] || [clsName containsString:@"POIHalfScreen"] ||
-            [clsName containsString:@"POICommonModal"] || [clsName containsString:@"GrouponHalfScreen"]) {
-            return YES;
-        }
-        cur = cur.parentViewController;
+// 判断某个视图是否位于「首页信息流」里（祖先链上出现 AWEFeedTableView）。
+// 首页全屏开关从此只改外观，凡是要改信息流几何的 hook 都要先过这一关。
+static BOOL DYYYIsInHomeFeedView(UIView *view) {
+    if (!view) return NO;
+    Class feedTableClass = NSClassFromString(@"AWEFeedTableView");
+    if (!feedTableClass) return NO;
+    UIView *cursor = view;
+    for (int i = 0; i < 12 && cursor; i++) {
+        if ([cursor isKindOfClass:feedTableClass]) return YES;
+        cursor = cursor.superview;
     }
     return NO;
 }
-
-// 竖屏且视图没被转成横屏（横屏直播间返回时不要套全屏几何）
-static BOOL DYYYIsPortraitScreenAndView(UIViewController *vc) {
-    CGSize screenSize = [UIScreen mainScreen].bounds.size;
-    if (screenSize.height <= screenSize.width) return NO;
-    if (vc && vc.isViewLoaded && vc.view) {
-        CGSize viewSize = vc.view.bounds.size;
-        if (viewSize.width > 0.0 && viewSize.height > 0.0 && viewSize.width > viewSize.height) return NO;
-    }
-    return YES;
-}
-
-// 首页全屏几何只作用于"首页信息流"这一种 VC
-static BOOL DYYYFullScreenAppliesToFeedVC(AWEFeedTableViewController *feedVC) {
-    if (!feedVC) return NO;
-    if (!DYYYGetBool(@"DYYYEnableFullScreen")) return NO;
-    if (DYYYIsInDetailVideoPage(feedVC)) return NO;
-    if (!DYYYIsPortraitScreenAndView(feedVC)) return NO;
-    return YES;
-}
-
 static CGFloat originalTabBarHeight = kInvalidHeight;
 static NSString *const kDYYYGlobalTransparencyKey = @"DYYYGlobalTransparency";
 static NSString *const kDYYYGlobalTransparencyDidChangeNotification = @"DYYYGlobalTransparencyDidChangeNotification";
@@ -6788,10 +6752,6 @@ static Class tabBarButtonClass = nil;
         if (self.skinContainerView) {
             self.skinContainerView.hidden = YES;
         }
-        // 底栏自身这层底也要清成透明，否则图标浮在实心底色上，看起来"没开全屏"
-        if (self.backgroundColor && ![self.backgroundColor isEqual:[UIColor clearColor]]) {
-            self.backgroundColor = [UIColor clearColor];
-        }
 
         BOOL isHomeSelected = NO;
         BOOL isFriendsSelected = NO;
@@ -6819,17 +6779,9 @@ static Class tabBarButtonClass = nil;
             if ([subview isKindOfClass:generalButtonClass] || [subview isKindOfClass:plusButtonClass]) {
                 continue;
             }
-            // 隐藏底栏背景：类名兜底（41.7.0 会换具体子类），命中的一律清空不透明底色
-            NSString *bgClsName = NSStringFromClass([subview class]);
-            BOOL looksLikeBackground = [subview isKindOfClass:barBackgroundClass] ||
-                                       [bgClsName containsString:@"BarBackground"] || [bgClsName containsString:@"BarBlur"] || [bgClsName containsString:@"TabBarBlur"] ||
-                                       [bgClsName containsString:@"Gradient"] || [bgClsName containsString:@"BackgroundView"] ||
-                                       ([subview isMemberOfClass:[UIView class]] && originalTabBarHeight > 0 && fabs(subview.frame.size.height - gCurrentTabBarHeight) < 4.0);
-            if (looksLikeBackground) {
+            // 隐藏底栏背景
+            if ([subview isKindOfClass:barBackgroundClass] || ([subview isMemberOfClass:[UIView class]] && originalTabBarHeight > 0 && fabs(subview.frame.size.height - gCurrentTabBarHeight) < 0.1)) {
                 subview.hidden = shouldHideBackgrounds;
-                if (shouldHideBackgrounds && subview.backgroundColor && ![subview.backgroundColor isEqual:[UIColor clearColor]]) {
-                    subview.backgroundColor = [UIColor clearColor];
-                }
             }
             // 隐藏细分割线
             if (subview.frame.size.height > 0 && subview.frame.size.height < 1 && subview.frame.size.width > 300) {
@@ -6883,10 +6835,6 @@ static Class tabBarButtonClass = nil;
     if (hideBottomBg || enableFullScreen) {
         if (self.skinContainerView) {
             self.skinContainerView.hidden = YES;
-        }
-        // 底栏自身这层底也要清成透明，否则图标浮在实心底色上，看起来"没开全屏"
-        if (self.backgroundColor && ![self.backgroundColor isEqual:[UIColor clearColor]]) {
-            self.backgroundColor = [UIColor clearColor];
         }
 
         BOOL shouldHideBackgrounds = NO;
@@ -7194,31 +7142,17 @@ static Class tabBarButtonClass = nil;
 }
 %end
 
-// 上游写法是"每次布局都把子视图上移一个底栏"——在上一帧结果上继续减，
-// 于是每多一次布局就再抬 83pt，关掉开关也不回位。
-// 之前改成"按已应用偏移记账"，但宿主每次布局都会重算子视图 frame，记账值和现实对不上，
-// 结果是有的 cell 抬 83、有的沉 83（就是你看到的"抬升/下沉来回出现"）。
-// 现在改成 **transform**：它是叠加在布局之上的固定位移，宿主怎么重排都不会丢，
-// 也不存在"记账漂移"。
-static void DYYYApplyConcernTransform(UIView *view) {
-    if (!view) return;
-    CGFloat ty = 0.0;
-    if (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) {
-        ty = -gCurrentTabBarHeight;
-    }
-    CGAffineTransform wanted = CGAffineTransformMakeTranslation(0, ty);
-    if (!CGAffineTransformEqualToTransform(view.transform, wanted)) {
-        [CATransaction begin];
-        [CATransaction setDisableActions:YES];
-        view.transform = wanted;
-        [CATransaction commit];
-    }
-}
-
 %hook AWEConcernCellLastView
 - (void)layoutSubviews {
     %orig;
-    DYYYApplyConcernTransform(self);
+
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) {
+        for (UIView *subview in self.subviews) {
+            CGRect frame = subview.frame;
+            frame.origin.y -= gCurrentTabBarHeight;
+            subview.frame = frame;
+        }
+    }
 }
 %end
 
@@ -7750,6 +7684,12 @@ static void DYYYClearFooterSoon(UIView *view) {
         return;
     }
 
+    // 首页信息流里，交互层（文案/按钮容器）高度就是原生整屏高度，不再按开关加减底栏：
+    // 它和表格高度一旦不一致，切换开关后就会看到文案/画面被顶到半屏、下方留白。
+    if (DYYYIsInHomeFeedView(self.view)) {
+        return;
+    }
+
     UIViewController *directParentVC = self.parentViewController;
     UIViewController *parentVC = directParentVC;
     int maxIterations = 3;
@@ -7995,27 +7935,7 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
-
-    // 全屏关闭后把之前被拉高的画面层收回原生高度：宿主只按自己的基准布局，
-    // 我们拉过的那一截没人收，留着就是"视频顶到上半屏、下面一片灰"。
-    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
-        UIView *cv = self.contentView;
-        UIView *host = cv ? cv.superview : nil;
-        if (cv && host) {
-            CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-            CGFloat hostH = host.frame.size.height;
-            if (screenH > 0.0 && hostH > 0.0 && hostH < screenH - 0.5 && fabs(cv.frame.size.height - screenH) <= 1.0) {
-                CGRect cf = cv.frame;
-                cf.size.height = hostH;
-                [CATransaction begin];
-                [CATransaction setDisableActions:YES];
-                cv.frame = cf;
-                [CATransaction commit];
-            }
-        }
-    }
-
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYIsInHomeFeedView(self.view)) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
             CGRect frame = contentView.frame;
@@ -8092,27 +8012,7 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
-
-    // 全屏关闭后把之前被拉高的画面层收回原生高度：宿主只按自己的基准布局，
-    // 我们拉过的那一截没人收，留着就是"视频顶到上半屏、下面一片灰"。
-    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
-        UIView *cv = self.contentView;
-        UIView *host = cv ? cv.superview : nil;
-        if (cv && host) {
-            CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-            CGFloat hostH = host.frame.size.height;
-            if (screenH > 0.0 && hostH > 0.0 && hostH < screenH - 0.5 && fabs(cv.frame.size.height - screenH) <= 1.0) {
-                CGRect cf = cv.frame;
-                cf.size.height = hostH;
-                [CATransaction begin];
-                [CATransaction setDisableActions:YES];
-                cv.frame = cf;
-                [CATransaction commit];
-            }
-        }
-    }
-
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+    if (DYYYGetBool(@"DYYYEnableFullScreen") && !DYYYIsInHomeFeedView(self.view)) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
             CGRect frame = contentView.frame;
@@ -8185,169 +8085,25 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 %end
 
-// ---- 底栏透明：宿主会通过 setTabBarBackgroundColorFill: 随时把实心底刷回来，必须全程拦 ----
-static BOOL DYYYTabBarBackgroundShouldHide(void) {
-    return DYYYGetBool(@"DYYYHideBottomBg") || DYYYGetBool(@"DYYYEnableFullScreen");
-}
-
-%hook AWENormalModeTabBarController
-
-- (BOOL)selectedItemTypeShouldShouldTabBarBackgroundColorFill {
-    if (DYYYTabBarBackgroundShouldHide()) return NO;
-    return %orig;
-}
-
-- (void)setTabBarBackgroundColorFill:(BOOL)fill animated:(BOOL)animated {
-    if (fill && DYYYTabBarBackgroundShouldHide()) {
-        %orig(NO, NO);
-        return;
-    }
-    %orig;
-}
-
-- (void)setTabBarBackgroundColorFill:(BOOL)fill animated:(BOOL)animated fromStack:(BOOL)stack {
-    if (fill && DYYYTabBarBackgroundShouldHide()) {
-        %orig(NO, NO, stack);
-        return;
-    }
-    %orig;
-}
-
-%end
-
-%hook AWETabBarSkinContainerView
-
-- (void)setHidden:(BOOL)hidden {
-    if (!hidden && DYYYTabBarBackgroundShouldHide()) {
-        %orig(YES);
-        return;
-    }
-    %orig;
-}
-
-%end
-
-
-// 预加载池里的 cell/播放器是在旧基准下建好的：它们的 viewDidLayoutSubviews 可能早就跑完了，
-// 切换开关后不会自动按新基准再跑一次，于是"前几个视频"必定错位。
-// 这里在 cell 每次布局/挂窗口时，直接按当前模式把播放器画面层高度归一（幂等，不动几何）。
-// AWEConcernCellLastView 是按"已应用偏移"记账的：全屏时整体上移一个底栏，关掉时再加回来。
-// 但切换开关后抖音并不一定会重新布局这个底部容器 —— 它还停在 -83，于是整条视频看着
-// "抬高一个底栏"，只有偶尔被别的时机重排过的几条是正常的。切换时显式逼它重排一次即可。
-static void DYYYForceConcernViewRelayout(UIView *view, Class concernClass, int depth) {
-    if (!view || !concernClass || depth > 6) return;
-    if ([view isKindOfClass:concernClass]) {
-        DYYYApplyConcernTransform(view);
-        return;
-    }
-    for (UIView *subview in view.subviews) {
-        DYYYForceConcernViewRelayout(subview, concernClass, depth + 1);
-    }
-}
-
-static void DYYYForceConcernRelayoutInCell(UIView *cellView) {
-    if (!cellView) return;
-    Class concernClass = %c(AWEConcernCellLastView);
-    if (!concernClass) return;
-    DYYYForceConcernViewRelayout(cellView, concernClass, 0);
-}
-
-static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
-    if (!cellView) return;
-    Class feedPlayerClass = %c(AWEDPlayerFeedPlayerViewController);
-    Class mergePlayerClass = %c(AWEDPlayerViewController_Merge);
-    if (!feedPlayerClass && !mergePlayerClass) return;
-
-    UIViewController *vc = [DYYYUtils firstAvailableViewControllerFromView:cellView];
-    for (int depth = 0; vc && depth < 5; depth++) {
-        BOOL isPlayer = (feedPlayerClass && [vc isKindOfClass:feedPlayerClass]) || (mergePlayerClass && [vc isKindOfClass:mergePlayerClass]);
-        if (isPlayer && [vc respondsToSelector:@selector(contentView)]) {
-            UIView *contentView = [(id)vc contentView];
-            UIView *host = contentView ? contentView.superview : nil;
-            if (!contentView || !host) return;
-            // 画面层必须和自己的父容器同源：origin.y=0、高度=父容器高。
-            // 宿主默认靠 autoresizing 让它在容器里"居中"，容器从 769 变成 852（或反过来）时
-            // 高度不变就变成上下各让 (852-769)/2 = 41.5 —— 这就是"下降半个底栏且一直不恢复"。
-            if (DYYYIsInDetailVideoPage(vc)) return;   // 个人主页/详情页保持原生
-            // 关闭全屏时一行都不碰：抖音原生会把画面层放好，我们插手反而拿到中间态（半屏）
-            if (!DYYYGetBool(@"DYYYEnableFullScreen")) return;
-            CGRect hostBounds = host.bounds;
-            CGFloat hostH = hostBounds.size.height;
-            if (hostH <= 0.0) return;
-            CGRect f = contentView.frame;
-            BOOL needs = fabs(f.size.height - hostH) > 0.5 || fabs(f.origin.y) > 0.5;
-            if (needs) {
-                [CATransaction begin];
-                [CATransaction setDisableActions:YES];
-                f.origin.y = 0.0;
-                f.size.height = hostH;
-                contentView.frame = f;
-                [CATransaction commit];
-            }
-            return;
-        }
-        vc = vc.parentViewController;
-    }
-}
-
-// 递归对账要能在 block 里调用同一个方法，先把声明放到 hook 外
-@interface AWEFeedTableView (DYYYReconcile)
-- (void)dyyy_reconcileAttempt:(NSInteger)attempt oldHeight:(CGFloat)oldHeight newHeight:(CGFloat)newHeight;
-@end
-
 %hook AWEFeedTableView
-
-- (void)setFrame:(CGRect)frame {
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
-        CGSize screenSize = [UIScreen mainScreen].bounds.size;
-        if (screenSize.height > screenSize.width) {
-            UIViewController *vc = [DYYYUtils firstAvailableViewControllerFromView:self];
-            if (vc && !DYYYIsInDetailVideoPage(vc)) {
-                CGFloat screenH = screenSize.height;
-                // 只把"少一条底栏"的框补到整屏，其它（半屏/弹窗/横屏）一律放行
-                if (fabs(frame.origin.y) <= 1.0 && frame.size.height > 0.0 && frame.size.height < screenH - 0.5 && frame.size.height >= screenH - 160.0) {
-                    frame.size.height = screenH;
-                }
-            }
-        }
-    }
-    %orig(frame);
-}
-
 - (void)layoutSubviews {
     %orig;
 
-    UIViewController *vc = [DYYYUtils firstAvailableViewControllerFromView:self];
-    if (DYYYIsInDetailVideoPage(vc)) {
-        return;
-    }
-
-    CGFloat target = 0.0;
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
-        CGSize screenSize = [UIScreen mainScreen].bounds.size;
-        if (screenSize.height <= screenSize.width) {
-            return;
-        }
-        target = self.superview ? self.superview.frame.size.height : 0.0;
-        if (screenSize.height > target && target >= screenSize.height - 160.0) {
-            target = screenSize.height;
-        }
-    } else if (gCurrentTabBarHeight > 0) {
-        UIWindow *keyWindow = [DYYYUtils getActiveWindow];
-        if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) {
-            return;
-        }
-        target = self.superview.frame.size.height - gCurrentTabBarHeight;
-    }
-
-    if (target <= 0.0) return;
-    // 值没变就不写：同一个值反复 setFrame 会把 superview 标脏，形成布局回环
-    if (fabs(self.frame.size.height - target) <= 0.5) {
-        [self dyyy_raiseCurrentPageCellIfNeeded];
-        return;
-    }
-
-    CGFloat oldHeight = self.frame.size.height;
+    // 这里必须"值没变就不写"：原写法每次 layout 都执行 setFrame，哪怕高度一模一样也会
+    // 把 superview 标脏，于是 布局 → 改 frame → superview 再布局 形成回环，
+    // 真机上表现为切换开关后第一条/第二条视频错位、滑一会儿才好，重则主线程一直布局
+    // 退不出后台（process-exit watchdog）。
+    // 「首页全屏」开关只改底栏外观，不再改信息流任何几何：表格高度永远等于
+    // 父容器高 - 底栏高（原生值）。这样切换开关不会触发一次重排，也就没有
+    // "已存在的 cell 还按旧行高摆放"导致的抬升/半屏/灰条。
+    if (gCurrentTabBarHeight <= 0) return;
+    UIWindow *keyWindow = [DYYYUtils getActiveWindow];
+    if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) return;
+    UIView *host = self.superview;
+    if (!host) return;
+    CGFloat target = host.frame.size.height - gCurrentTabBarHeight;
+    if (target <= 0) return;
+    if (fabs(self.frame.size.height - target) <= 0.5) return;
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -8355,303 +8111,144 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
     frame.size.height = target;
     self.frame = frame;
     [CATransaction commit];
-    [self dyyy_raiseCurrentPageCellIfNeeded];
+}
+%end
 
-    // huami 思路的前提是"行高跟着表高走"（宿主用表高算行高）。但 UIKit 不会因为表高变了
-    // 就丢弃已缓存的行高，于是老 cell 仍是旧基准 —— 这就是切换后抬一个底栏的来源。
-    // 表高每变一次，就补一次行高失效 + 把偏移落回整页网格（只做一次，不在布局里递归）。
-    if (fabs(oldHeight - target) > 0.5 && self.window) {
-        __weak AWEFeedTableView *weakSelf = self;
-        dispatch_async(dispatch_get_main_queue(), ^{
-          AWEFeedTableView *strongSelf = weakSelf;
-          if (!strongSelf) return;
-          [strongSelf dyyy_invalidateRowHeightsFrom:oldHeight to:target];
-        });
+
+// ---- 首页全屏：只把 cell 里的画面层向下补满，不碰表格与 cell 的任何几何 ----
+// 判据用几何、不认类名（同版本里画面层类名换过好几轮）：
+//   满宽（≈cell 宽）+ 顶部在 0 + 高度比 cell 矮（差额 ≈ 一条底栏）。
+// 全屏时把它补到屏高，并把 cell / 表格的裁剪关掉，让多出来的那一截能盖到底栏区域；
+// 关闭时按记录的原生高度收回，不动任何布局。
+static char kDYYYSurfaceNativeHeightKey;
+static char kDYYYCellClipBeforeKey;
+static char kDYYYTableClipBeforeKey;
+
+static UIView *DYYYFindFeedVideoSurface(UIView *cellView) {
+    if (!cellView) return nil;
+    CGFloat cellW = cellView.bounds.size.width;
+    CGFloat cellH = cellView.bounds.size.height;
+    if (cellW <= 1.0 || cellH <= 1.0) return nil;
+    UIView *best = nil;
+    CGFloat bestH = 0.0;
+    for (UIView *sub in cellView.subviews) {
+        CGRect f = sub.frame;
+        if (f.origin.y > 2.0) continue;
+        if (fabs(f.size.width - cellW) > 3.0) continue;
+        if (f.size.height > cellH + 4.0) continue;
+        if (f.size.height < cellH - 200.0) continue;   // 太矮的（进度条/图钉条）不要
+        if (f.size.height > bestH) { bestH = f.size.height; best = sub; }
+    }
+    return best;
+}
+
+static void DYYYApplyClip(UIView *view, char *key, BOOL shouldClip) {
+    if (!view) return;
+    NSNumber *before = objc_getAssociatedObject(view, key);
+    if (!before) {
+        objc_setAssociatedObject(view, key, @(view.clipsToBounds), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        before = @(view.clipsToBounds);
+    }
+    BOOL want = shouldClip ? before.boolValue : NO;
+    if (view.clipsToBounds != want) {
+        view.clipsToBounds = want;
     }
 }
 
-// 抖音把"下几条"的 cell 与播放器提前建好，放在自己的预加载池里（不在 UITableView 的复用池内），
-// reloadData 丢不掉它们；切换开关后它们还按旧基准显示，就是"前几条必定错"的来源。
-// 切换时把预加载任务与池一起取消，让宿主按新基准重新预加载。
-static NSArray<NSString *> *DYYYPreloadSingletonClassNames(void) {
-    static NSMutableArray<NSString *> *names = nil;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        names = [NSMutableArray array];
-        unsigned int count = 0;
-        Class *classes = objc_copyClassList(&count);
-        NSArray<NSString *> *factorySels = @[ @"sharedInstance", @"sharedManager", @"defaultManager", @"sharedPreloader" ];
-        for (unsigned int i = 0; i < count; i++) {
-            Class cls = classes[i];
-            if (!cls) continue;
-            const char *name = class_getName(cls);
-            if (!name) continue;
-            NSString *clsName = @(name);
-            // 只碰信息流/播放器/小区这一层的预加载类，避免把广告、下载、直播的预加载一起搅动
-            BOOL feedScoped = [clsName rangeOfString:@"FeedPreload"].location != NSNotFound ||
-                              [clsName rangeOfString:@"PreloadFeed"].location != NSNotFound ||
-                              [clsName rangeOfString:@"CellPreload"].location != NSNotFound ||
-                              [clsName rangeOfString:@"PreloadCell"].location != NSNotFound ||
-                              [clsName rangeOfString:@"VideoPreload"].location != NSNotFound;
-            if (!feedScoped) {
-                continue;
+static void DYYYFillFeedSurfaceInCell(UIView *cellView) {
+    if (!cellView) return;
+    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    CGFloat cellH = cellView.bounds.size.height;
+    if (screenH <= 0.0 || cellH <= 1.0) return;
+
+    // 只处理首页主信息流：表格贴屏幕顶部（origin.y≈0）且满宽。
+    // 个人主页/详情页的表格不满足这个条件，天然放行。
+    Class feedTableClass = %c(AWEFeedTableView);
+    UIView *table = nil;
+    for (UIView *cursor = cellView.superview; cursor; cursor = cursor.superview) {
+        if (feedTableClass && [cursor isKindOfClass:feedTableClass]) { table = cursor; break; }
+    }
+    if (!table) return;
+    if (fabs(table.frame.origin.y) > 1.0) return;
+    if (fabs(table.bounds.size.width - [UIScreen mainScreen].bounds.size.width) > 2.0) return;
+
+    UIView *surface = DYYYFindFeedVideoSurface(cellView);
+    if (!surface) return;
+
+    BOOL on = DYYYGetBool(@"DYYYEnableFullScreen");
+    CGFloat h = surface.frame.size.height;
+    NSNumber *nativeNum = objc_getAssociatedObject(surface, &kDYYYSurfaceNativeHeightKey);
+
+    if (!on) {
+        if (h < screenH - 0.5) {
+            // 宿主刚摆好的原生高度，记下来（下一次全屏时按它收回去）
+            if (!nativeNum || fabs(nativeNum.doubleValue - h) > 0.5) {
+                objc_setAssociatedObject(surface, &kDYYYSurfaceNativeHeightKey, @(h), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
-            Class meta = object_getClass((id)cls);
-            for (NSString *factory in factorySels) {
-                if (class_respondsToSelector(meta, NSSelectorFromString(factory))) {
-                    [names addObject:clsName];
-                    break;
-                }
-            }
+            DYYYApplyClip(cellView, &kDYYYCellClipBeforeKey, YES);
+        } else if (nativeNum && fabs(h - nativeNum.doubleValue) > 0.5) {
+            CGRect f = surface.frame;
+            f.size.height = nativeNum.doubleValue;
+            [CATransaction begin];
+            [CATransaction setDisableActions:YES];
+            surface.frame = f;
+            [CATransaction commit];
         }
-        if (classes) free(classes);
-    });
-    return names;
-}
-
-static void DYYYCallPreloadCancelOn(id target, NSArray<NSString *> *cancelSels) {
-    if (!target || target == [NSNull null]) return;
-    for (NSString *selName in cancelSels) {
-        SEL sel = NSSelectorFromString(selName);
-        if (![target respondsToSelector:sel]) continue;
-        @try {
-            ((void (*)(id, SEL))objc_msgSend)(target, sel);
-        } @catch (NSException *e) {
-            (void)e;
-        }
-    }
-}
-
-static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
-    NSArray<NSString *> *cancelSels = @[
-        @"cancelPreloadCellAndVideo",
-        @"cancelPreloadDouyinAwemes",
-        @"cancelPreloadFeedVideoContent",
-        @"cancelPreloadFeedUnreadVideoContent",
-        @"cancelPreload",
-        @"clearPreload",
-        @"cancelAllPreload",
-    ];
-
-    // 1) 首页这条链上自身可能就带预加载入口
-    DYYYCallPreloadCancelOn(feedVC, cancelSels);
-    DYYYCallPreloadCancelOn(table, cancelSels);
-    DYYYCallPreloadCancelOn(table.delegate, cancelSels);
-    DYYYCallPreloadCancelOn(table.dataSource, cancelSels);
-
-    // 2) 全局预加载单例（AWEAwemePreloadFeedManager / AFDFeedPreloader / AWEFeedCellPreloadContainer 之类）
-    NSArray<NSString *> *factorySels = @[ @"sharedInstance", @"sharedManager", @"defaultManager", @"sharedPreloader" ];
-    for (NSString *clsName in DYYYPreloadSingletonClassNames()) {
-        Class cls = NSClassFromString(clsName);
-        if (!cls) continue;
-        id instance = nil;
-        for (NSString *factory in factorySels) {
-            SEL sel = NSSelectorFromString(factory);
-            if (!class_respondsToSelector(object_getClass((id)cls), sel)) continue;
-            @try {
-                instance = ((id (*)(id, SEL))objc_msgSend)((id)cls, sel);
-            } @catch (NSException *e) {
-                instance = nil;
-            }
-            if (instance) break;
-        }
-        if (instance) DYYYCallPreloadCancelOn(instance, cancelSels);
-    }
-}
-
-- (void)dyyy_invalidateRowHeightsFrom:(CGFloat)oldHeight to:(CGFloat)newHeight {
-    [self dyyy_reconcileAttempt:0 oldHeight:oldHeight newHeight:newHeight];
-}
-
-// 一次"对账"：把这一屏的行高/偏移/画面层拉到当前模式，必要时让宿主自己重算它的分页网格。
-// 分 3 次（0s / 0.18s / 0.45s）跑，是因为宿主重建后还会自己动一次 cell 与 offset；
-// 每次都是幂等的，收敛就停。
-- (void)dyyy_reconcileAttempt:(NSInteger)attempt oldHeight:(CGFloat)oldHeight newHeight:(CGFloat)newHeight {
-    if (newHeight <= 1.0) return;
-    if (self.window == nil) return;
-    if (self.isDragging || self.isDecelerating || self.isTracking) return;
-
-    BOOL stale = NO;
-    for (UITableViewCell *cell in self.visibleCells) {
-        if (fabs(cell.frame.size.height - newHeight) > 0.5) { stale = YES; break; }
+        return;
     }
 
-    UIViewController *feedVC = [DYYYUtils firstAvailableViewControllerFromView:self];
-
-    if (stale) {
-        // 预加载池里按旧基准建好的 cell 先丢掉，再让表格重建这一屏
+    if (h < screenH - 0.5) {
+        if (!nativeNum) {
+            objc_setAssociatedObject(surface, &kDYYYSurfaceNativeHeightKey, @(h), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        CGRect f = surface.frame;
+        f.size.height = screenH;
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
-        DYYYDropFeedPreload(feedVC, self);
-        [self reloadData];
+        surface.frame = f;
         [CATransaction commit];
     }
 
-    // 让宿主用它自己的逻辑把分页网格/表内边距/可见 cell 全部重算一遍。
-    // 我们只钳住"页高"这一个输入，其余交给它 —— 比我们手算偏移稳。
-    if (feedVC && [feedVC respondsToSelector:@selector(applyTableViewLayoutForAllPlatform)]) {
-        @try {
-            ((void (*)(id, SEL))objc_msgSend)(feedVC, @selector(applyTableViewLayoutForAllPlatform));
-        } @catch (NSException *e) {
-            (void)e;
+    // 让多出来的 83pt 不被上层剪掉：cell、cell 的 contentView、以及所在表格都关裁剪
+    DYYYApplyClip(cellView, &kDYYYCellClipBeforeKey, NO);
+    UIView *contentView = cellView.subviews.count ? cellView.subviews.firstObject : nil;
+    if (contentView) contentView.clipsToBounds = NO;
+    UIView *cursor = cellView.superview;
+    for (int i = 0; i < 6 && cursor; i++) {
+        if ([cursor isKindOfClass:%c(AWEFeedTableView)]) {
+            DYYYApplyClip(cursor, &kDYYYTableClipBeforeKey, NO);
+            break;
         }
-    }
-
-    // 落页：第一次用"旧页高"还原页号（此刻 offset 还是旧网格），之后按新页高取整
-    CGFloat gridFrom = (attempt == 0 && oldHeight > 1.0) ? oldHeight : newHeight;
-    CGFloat y = self.contentOffset.y;
-    CGFloat targetY = (CGFloat)llround(y / gridFrom) * newHeight;
-
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    if (fabs(y - targetY) > 1.0) {
-        [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
-    }
-    BOOL fullScreenNow = DYYYGetBool(@"DYYYEnableFullScreen");
-    for (UITableViewCell *cell in self.visibleCells) {
-        if (fullScreenNow) {
-            DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
-        } else {
-            // 关闭态交还原生：只把 cell 标脏让它自己重排，不由我们摆画面层
-            [cell setNeedsLayout];
-            [cell layoutIfNeeded];
-        }
-        DYYYForceConcernRelayoutInCell((UIView *)cell);
-    }
-    [self dyyy_raiseCurrentPageCellIfNeeded];
-    [CATransaction commit];
-
-    if (attempt < 2) {
-        __weak AWEFeedTableView *weakTable = self;
-        NSTimeInterval delay = (attempt == 0) ? 0.18 : 0.27;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            AWEFeedTableView *table = weakTable;
-            if (!table) return;
-            [table dyyy_reconcileAttempt:attempt + 1 oldHeight:oldHeight newHeight:newHeight];
-        });
+        cursor = cursor.superview;
     }
 }
 
-// 全屏时表格比行高多出一条底栏，当前 cell 的画面层向下补满这一截后，
-// 会被"下一条 cell"盖住（表现为底部露出下一个视频的一小条）。
-// 只调整绘制层级，不动任何几何：把当前页 cell 提上来即可。
-- (void)dyyy_raiseCurrentPageCellIfNeeded {
-    BOOL fullScreen = DYYYGetBool(@"DYYYEnableFullScreen");
-    CGFloat pageHeight = 0.0;
-    if (fullScreen) {
-        pageHeight = [UIScreen mainScreen].bounds.size.height;
-        if (gCurrentTabBarHeight > 0 && fabs(self.frame.size.height - pageHeight) > 1.0) {
-            pageHeight = self.frame.size.height;
-        }
-    } else if (gCurrentTabBarHeight > 0) {
-        pageHeight = self.frame.size.height;
-        if (pageHeight <= 0.0) pageHeight = [UIScreen mainScreen].bounds.size.height - gCurrentTabBarHeight;
-    }
-    if (pageHeight <= 0.0) return;
-    NSInteger currentRow = (NSInteger)lround(self.contentOffset.y / pageHeight);
-    for (UITableViewCell *cell in self.visibleCells) {
-        NSIndexPath *indexPath = [self indexPathForCell:cell];
-        if (!indexPath) continue;
-        CGFloat wanted = 0.0;
-        if (fullScreen) {
-            // 当前页抬到 1，其余压到 -1：全屏时底部那截不能再闪过下一条的画面
-            wanted = (indexPath.row == currentRow) ? 1.0 : -1.0;
-        }
-        if (fabs(cell.layer.zPosition - wanted) > 0.01) {
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            cell.layer.zPosition = wanted;
-            [CATransaction commit];
-        }
-    }
+
+// ---- 底栏透明：宿主会通过 setTabBarBackgroundColorFill: 随时把实心底刷回来，必须全程拦 ----
+static BOOL DYYYTabBarBackgroundShouldHide(void) {
+    return DYYYGetBool(@"DYYYHideBottomBg") || DYYYGetBool(@"DYYYEnableFullScreen");
 }
 
+%hook AWENormalModeTabBarController
+- (BOOL)selectedItemTypeShouldShouldTabBarBackgroundColorFill {
+    if (DYYYTabBarBackgroundShouldHide()) return NO;
+    return %orig;
+}
+- (void)setTabBarBackgroundColorFill:(BOOL)fill animated:(BOOL)animated {
+    if (fill && DYYYTabBarBackgroundShouldHide()) { %orig(NO, NO); return; }
+    %orig;
+}
+- (void)setTabBarBackgroundColorFill:(BOOL)fill animated:(BOOL)animated fromStack:(BOOL)stack {
+    if (fill && DYYYTabBarBackgroundShouldHide()) { %orig(NO, NO, stack); return; }
+    %orig;
+}
 %end
 
-// 让"行高"和"表高"永远同源：全屏=屏高，非全屏=屏高-底栏。
-// 之前只改表高、没接管行高源，宿主按自己的缓存行高铺 cell，表高变了行高不变，
-// 于是每翻一页就多/少一个底栏：第 0 页正常、越往后越歪，页号大时甚至抬到半屏 ——
-// 这正是"开→关后很多条抬一个底栏、少数正常""关→开后下降半个底栏不恢复"的同一笔账。
-static CGFloat DYYYFeedPageHeight(void) {
-    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-    if (screenH <= 0.0) return 0.0;
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) return screenH;
-    if (gCurrentTabBarHeight > 0.0) return screenH - gCurrentTabBarHeight;
-    return 0.0;
-}
-
-// 只在"竖屏 + 已上屏 + 不是详情/个人主页"的首页信息流里接管
-static BOOL DYYYShouldPinFeedRowHeight(UIViewController *vc) {
-    if (!vc) return NO;
-    if (DYYYIsInDetailVideoPage(vc)) return NO;
-    CGSize screenSize = [UIScreen mainScreen].bounds.size;
-    if (screenSize.height <= screenSize.width) return NO;
-    UIView *view = [vc isViewLoaded] ? vc.view : nil;
-    if (!view || !view.window) return NO;
-    UIWindow *keyWindow = [DYYYUtils getActiveWindow];
-    if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) return NO;   // 非手机竖屏主窗口
-    return YES;
-}
-
-%hook AWEFeedTableViewController
-
-- (CGFloat)cellHeight {
-    CGFloat orig = %orig;
-    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
-    CGFloat pageH = DYYYFeedPageHeight();
-    return pageH > 1.0 ? pageH : orig;
-}
-
-// 宿主自己也会 setCellHeight: 存一份 ivar，之后直接读 ivar 算分页网格。
-// 只改 getter 改不到它，必须把写入也钳到同一个页高上，否则又出现"差一个底栏"。
-- (void)setCellHeight:(CGFloat)height {
-    if (DYYYShouldPinFeedRowHeight(self)) {
-        CGFloat pageH = DYYYFeedPageHeight();
-        if (pageH > 1.0) {
-            %orig(pageH);
-            return;
-        }
-    }
+%hook AWETabBarSkinContainerView
+- (void)setHidden:(BOOL)hidden {
+    if (!hidden && DYYYTabBarBackgroundShouldHide()) { %orig(YES); return; }
     %orig;
 }
-
-- (CGFloat)heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    CGFloat orig = %orig;
-    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
-    CGFloat pageH = DYYYFeedPageHeight();
-    return pageH > 1.0 ? pageH : orig;
-}
-
-- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
-    CGFloat orig = %orig;
-    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
-    CGFloat pageH = DYYYFeedPageHeight();
-    return pageH > 1.0 ? pageH : orig;
-}
-
-- (CGFloat)smartSlidePageSnapCellHeightForIndex:(NSInteger)index {
-    CGFloat orig = %orig;
-    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
-    CGFloat pageH = DYYYFeedPageHeight();
-    return pageH > 1.0 ? pageH : orig;
-}
-
-%end
-
-%hook AWEFeedTableViewCell
-
-- (void)layoutSubviews {
-    %orig;
-    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
-}
-
-- (void)didMoveToWindow {
-    %orig;
-    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
-    // 上屏/复用回来时把底部容器拉到当前模式的偏移，避免带着上一次的 -83 上场
-    DYYYForceConcernRelayoutInCell((UIView *)self);
-}
-
 %end
 
 %hook AWEFeedViewCell
@@ -8667,13 +8264,12 @@ static BOOL DYYYShouldPinFeedRowHeight(UIViewController *vc) {
         [hideButton hideUIElements];
     }
     %orig;
-    // 预加载池里的 cell 是旧基准建的，viewDidLayoutSubviews 早就跑完，切换后不会重跑
-    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
+    DYYYFillFeedSurfaceInCell((UIView *)self);
 }
 
 - (void)didMoveToWindow {
     %orig;
-    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
+    DYYYFillFeedSurfaceInCell((UIView *)self);
 }
 
 - (void)setModel:(id)model {
@@ -8681,7 +8277,6 @@ static BOOL DYYYShouldPinFeedRowHeight(UIViewController *vc) {
         [hideButton hideUIElements];
     }
     %orig;
-    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
 }
 %end
 

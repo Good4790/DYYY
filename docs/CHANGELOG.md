@@ -512,3 +512,18 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 1. `AWEConcernCellLastView -layoutSubviews` 不再逐个改子视图 frame，改为设置**自身 `transform`**
    （全屏 `translateY = -底栏`，关闭 `identity`）。transform 叠加在布局之上，宿主怎么重排都不会丢，也不存在记账漂移。
 2. `DYYYForceConcernRelayoutInCell()` 同步改成"直接套用 transform"（不再 `layoutIfNeeded`，避免触发整条 cell 重排）。
+
+### 追加十六：首页全屏改为"只补画面层"，彻底不碰表格/cell 几何（2026-12-31）
+
+**为什么换思路**：追加九~十五一路在"表高 ↔ 行高 ↔ 偏移 ↔ 预加载池"这条链上打补丁，每次只换一个症状（半屏 / 半底栏 / 一底栏 / 抬升下沉交替），说明**这条链本身不可控**：宿主的行高、网格、预加载池都是它自己异步维护的，我们在旁边改任何一项都会和它抢。
+
+**新实现（回到用户已经选过的口径）**：
+- 表格高度、行高、cell frame、contentOffset **一律不动**（就是抖音原生值）。切换开关不再触发任何重排，也就不存在"老 cell 按旧基准"的问题。
+- 全屏只做两件事：
+  1. 在 cell 的子树里按**几何**找画面层（满宽 + 顶在 0 + 高度与 cell 差约一条底栏，最大者优先），把它高度补到屏高；
+  2. 关掉 cell、cell 首个子视图、所属 `AWEFeedTableView` 的 `clipsToBounds`，让补出来的那一截能盖到底栏区域（原生裁剪会把它剪掉）。
+- 关闭时按"上一次在关闭态记录到的原生高度"收回，裁剪恢复原值。原生高度存在关联对象里，不猜 769/852。
+- 只在首页主表格生效（`AWEFeedTableView` 且 `origin.y≈0`、满宽），个人主页/详情页天然放行。
+- 底栏透明拦截保留（`selectedItemTypeShouldShouldTabBarBackgroundColorFill` / `setTabBarBackgroundColorFill:` 系列 / `AWETabBarSkinContainerView -setHidden:`）。
+
+**已删除**（都是抢宿主布局的）：`AWEFeedTableView -setFrame:` 补高、表高写入、`AWEFeedTableViewController` 行高源接管（getter+setter）、`dyyy_invalidateRowHeightsFrom:to:` / `dyyy_reconcileAttempt` 三次对账、`cancelPreload*` 清池、`AWEConcernCellLastView` 位移（transform 版）。
