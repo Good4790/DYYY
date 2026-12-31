@@ -8265,6 +8265,8 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
             // 宿主默认靠 autoresizing 让它在容器里"居中"，容器从 769 变成 852（或反过来）时
             // 高度不变就变成上下各让 (852-769)/2 = 41.5 —— 这就是"下降半个底栏且一直不恢复"。
             if (DYYYIsInDetailVideoPage(vc)) return;   // 个人主页/详情页保持原生
+            // 关闭全屏时一行都不碰：抖音原生会把画面层放好，我们插手反而拿到中间态（半屏）
+            if (!DYYYGetBool(@"DYYYEnableFullScreen")) return;
             CGRect hostBounds = host.bounds;
             CGFloat hostH = hostBounds.size.height;
             if (hostH <= 0.0) return;
@@ -8473,9 +8475,17 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
       if (fabs(self.contentOffset.y - targetY) > 1.0) {
           [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
       }
+      BOOL fullScreenNow = DYYYGetBool(@"DYYYEnableFullScreen");
       for (UITableViewCell *cell in self.visibleCells) {
-          DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
-          DYYYForceConcernRelayoutInCell((UIView *)cell);
+          if (fullScreenNow) {
+              DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
+              DYYYForceConcernRelayoutInCell((UIView *)cell);
+          } else {
+              // 关闭后交给原生：把 cell 自己标脏重排一次，不再由我们摆画面层
+              [cell setNeedsLayout];
+              [cell layoutIfNeeded];
+              DYYYForceConcernRelayoutInCell((UIView *)cell);
+          }
       }
       [self dyyy_raiseCurrentPageCellIfNeeded];
       [CATransaction commit];
@@ -8502,7 +8512,11 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
     for (UITableViewCell *cell in self.visibleCells) {
         NSIndexPath *indexPath = [self indexPathForCell:cell];
         if (!indexPath) continue;
-        CGFloat wanted = fullScreen && (indexPath.row == currentRow) ? 1.0 : 0.0;
+        CGFloat wanted = 0.0;
+        if (fullScreen) {
+            // 当前页抬到 1，其余压到 -1：全屏时底部那截不能再闪过下一条的画面
+            wanted = (indexPath.row == currentRow) ? 1.0 : -1.0;
+        }
         if (fabs(cell.layer.zPosition - wanted) > 0.01) {
             [CATransaction begin];
             [CATransaction setDisableActions:YES];

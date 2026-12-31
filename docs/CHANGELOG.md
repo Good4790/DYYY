@@ -454,3 +454,17 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 **改动**：新增 `DYYYForceConcernViewRelayout()` / `DYYYForceConcernRelayoutInCell()`（递归找 `AWEConcernCellLastView`，`setNeedsLayout` + `layoutIfNeeded`），在
 1. 表高变化后的重建收尾阶段对所有 `visibleCells` 各跑一次；
 2. `AWEFeedTableViewCell -didMoveToWindow` 各跑一次（复用回来的 cell 不带着旧偏移上场）。
+
+### 追加十二：关闭态完全交还原生 + 全屏压制非当前页（2026-12-31）
+
+**用户实测（追加十一之后）**：
+1. 开→关：前几个抬升到**半屏**，多刷几个后突然恢复正常；
+2. 关→开：高度正常了（41.5 与累计错位都没了），但**前两条**的底栏下半部分会闪过下一条视频画面，随后恢复。
+
+**判读**：
+- ① 的"半屏"= 我们在**关闭瞬间**去摆画面层，拿到的是宿主中间态（容器还没从 852 收到 769），把中间值钉死了。关闭态本来就该是抖音原生行为，我们不该插手。
+- ② 的"底栏下半闪过下一条"= 全屏时当前 cell 只抬到 `zPosition=1`，其余仍是 0，绘制顺序在边界帧上不稳定。
+
+**改动**：
+1. `DYYYNormalizePlayerSurfaceInCellView` 增加 `if (!DYYYEnableFullScreen) return;`——**关闭态一行都不碰**；切换收尾时对可见 cell 只做 `setNeedsLayout/layoutIfNeeded`，让抖音自己按原生摆好。
+2. 全屏时把非当前页 cell 压到 `zPosition = -1`（当前页 1），边界帧也不会再闪过下一条画面。
