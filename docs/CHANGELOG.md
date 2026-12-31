@@ -312,3 +312,15 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - `DYYYBoldTimestamp`（评论时间加粗）补上两套设置界面的开关，此前有代码无入口。
 - `DYYY.xm` 484 处制表符统一为 4 空格；`make clean && make` 零 warning。
 - 输出 `docs/源码盘点-3.0.2-15.md`（模块/缺口/规范/`%hook` 索引）。
+
+### 追加：切换全屏后第一/二条视频"抬升"（2026-12-31）
+
+**现象**：回退版上，切换首页全屏（关→开、开→关都发生）后，当前第一条视频位置偏上/偏下，偶尔连带第二条，滑动一次后自行回正。
+
+**定位**：`%hook AWEFeedTableView -layoutSubviews` 里 `setFrame:` 是无条件执行的——即使目标高度与当前高度完全相同也会写一次。`setFrame:` 会把 superview 标脏，于是变成「layoutSubviews → setFrame → superview 重新布局 → 再进 layoutSubviews」的常驻回环。表格被持续标脏，可见 cell 在行高/表高两种基准之间反复落位，表现就是切换后一两条错位、滑一下才对；重时主线程一直退不出布局，与 4:26 的 `process-exit` watchdog 同源。
+
+**改动（仅一处）**：
+- `AWEFeedTableView -layoutSubviews` 增加"值没变就不写"守卫：先算目标高度（全屏=父视图高；非全屏=父视图高-底栏高），`fabs(当前-目标) <= 0.5` 直接 return；真正要改时用 `CATransaction` 关动画。全屏关闭且底栏高未知、或刘海屏无底栏安全区时同样直接 return。
+- 不新增任何重排调用（不 `reloadRows`、不 `beginUpdates`、不改 cell.frame、不做行高接管），保持回退版的信息流几何不变。
+
+**为什么不再动 cell**：已有三次 watchdog 证明"切换时重建可见 cell"在本机不可行。本轮只消除回环本身，让表格高度切换变成一次性的、幂等的写。
