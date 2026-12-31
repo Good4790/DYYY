@@ -8223,6 +8223,51 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 %end
 
 
+// 预加载池里的 cell/播放器是在旧基准下建好的：它们的 viewDidLayoutSubviews 可能早就跑完了，
+// 切换开关后不会自动按新基准再跑一次，于是"前几个视频"必定错位。
+// 这里在 cell 每次布局/挂窗口时，直接按当前模式把播放器画面层高度归一（幂等，不动几何）。
+static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
+    if (!cellView) return;
+    Class feedPlayerClass = %c(AWEDPlayerFeedPlayerViewController);
+    Class mergePlayerClass = %c(AWEDPlayerViewController_Merge);
+    if (!feedPlayerClass && !mergePlayerClass) return;
+
+    UIViewController *vc = [DYYYUtils firstAvailableViewControllerFromView:cellView];
+    for (int depth = 0; vc && depth < 5; depth++) {
+        BOOL isPlayer = (feedPlayerClass && [vc isKindOfClass:feedPlayerClass]) || (mergePlayerClass && [vc isKindOfClass:mergePlayerClass]);
+        if (isPlayer && [vc respondsToSelector:@selector(contentView)]) {
+            UIView *contentView = [(id)vc contentView];
+            UIView *host = contentView ? contentView.superview : nil;
+            if (!contentView || !host) return;
+            CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+            CGFloat hostH = host.frame.size.height;
+            if (screenH <= 0.0 || hostH <= 0.0) return;
+            CGFloat current = contentView.frame.size.height;
+            CGFloat target = current;
+            if (DYYYGetBool(@"DYYYEnableFullScreen")) {
+                if (gCurrentTabBarHeight > 0 && fabs(current - (hostH - gCurrentTabBarHeight)) < 0.5) {
+                    target = hostH;
+                } else if (gCurrentTabBarHeight > 0 && fabs(current - (hostH - gCurrentTabBarHeight * 2)) < 0.5) {
+                    target = hostH - gCurrentTabBarHeight;
+                }
+            } else if (hostH < screenH - 0.5 && fabs(current - screenH) <= 1.0) {
+                // 从全屏切回：画面层还停在 852，父容器已经是 769
+                target = hostH;
+            }
+            if (fabs(target - current) > 0.5) {
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                CGRect f = contentView.frame;
+                f.size.height = target;
+                contentView.frame = f;
+                [CATransaction commit];
+            }
+            return;
+        }
+        vc = vc.parentViewController;
+    }
+}
+
 %hook AWEFeedTableView
 
 - (void)setFrame:(CGRect)frame {
@@ -8349,6 +8394,20 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 
 %end
 
+%hook AWEFeedTableViewCell
+
+- (void)layoutSubviews {
+    %orig;
+    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
+}
+
+%end
+
 %hook AWEFeedViewCell
 - (void)prepareForReuse {
     if (hideButton && hideButton.isElementsHidden) {
@@ -8362,6 +8421,13 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
         [hideButton hideUIElements];
     }
     %orig;
+    // 预加载池里的 cell 是旧基准建的，viewDidLayoutSubviews 早就跑完，切换后不会重跑
+    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
+}
+
+- (void)didMoveToWindow {
+    %orig;
+    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
 }
 
 - (void)setModel:(id)model {
@@ -8369,6 +8435,7 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
         [hideButton hideUIElements];
     }
     %orig;
+    DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
 }
 %end
 

@@ -387,3 +387,18 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 3. 画面层补"收回"分支；底栏透明继续按方法拦截；全屏时提升当前页 cell 的 `layer.zPosition`，避免底部露下一条。
 
 核对文档见 `docs/首页全屏-41.7.0核对.md`（类与选择子在 41.7.0 的命中表）。
+
+### 追加七：切换后"前几个视频必抬升"——预加载残留（2026-12-31）
+
+**判断**：是预加载/复用池的问题。抖音会把后面几条的 cell 和播放器提前建好；切换开关时，
+表格行高和这些已建对象的基准不一致，而它们的 `viewDidLayoutSubviews` 早就跑完了，
+切换后不会因为"开关变了"再跑一次，所以恰好是"前几个"错位，滑过这一段之后新出池的 cell 才是对的。
+
+**改动（只加归一，不改几何）**：
+- 新增 `DYYYNormalizePlayerSurfaceInCellView(cellView)`：从 cell 沿 `firstAvailableViewControllerFromView:` → `parentViewController` 最多 5 层找
+  `AWEDPlayerFeedPlayerViewController` / `AWEDPlayerViewController_Merge`，按当前模式把它的 `contentView` 高度归一
+  （全屏：`parent - 底栏`→`parent`，`parent - 2×底栏`→`parent - 底栏`；关全屏：`parent < 屏高` 且当前仍是屏高 → 收回 `parent`）。
+  幂等：差值 ≤0.5 不写；全程 `CATransaction` 关动画。
+- 挂载点：`AWEFeedViewCell` 与 `AWEFeedTableViewCell` 的 `-layoutSubviews`、`-didMoveToWindow`，以及 `AWEFeedViewCell -setModel:`
+  —— 预加载池里的 cell 无论何时被复用/挂上窗口，都会按当前模式校一次，不再依赖"VC 恰好重跑布局"。
+- 表格侧仍保留上一版的"表高变化 → 一次性行高失效 + 偏移归整"。
