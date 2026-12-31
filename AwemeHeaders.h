@@ -446,6 +446,12 @@ typedef NS_ENUM(NSUInteger, DYEdgeMode) {
 @end
 
 @interface AWEFeedTableViewController : UIViewController
+@property (nonatomic, readonly) UITableView *tableView;
+- (double)tableViewBottomInsetForAllPlatform;
+- (double)cellHeight;
+- (double)tableView:(id)tableView heightForRowAtIndexPath:(id)indexPath;
+- (double)smartSlidePageSnapCellHeightForIndex:(long long)index;
+- (void)applyTableViewLayoutForAllPlatform;
 @end
 
 @interface AWEFeedTableView : UIView
@@ -1318,6 +1324,9 @@ typedef NS_ENUM(NSUInteger, DYEdgeMode) {
 @interface AWENormalModeTabBarController : UIViewController
 @property(nonatomic, strong) AWENormalModeTabBar *awe_tabBar;
 - (void)handleApplicationWillEnterForeground:(NSNotification *)notification;
+- (BOOL)selectedItemTypeShouldShouldTabBarBackgroundColorFill;
+- (void)setTabBarBackgroundColorFill:(BOOL)fill animated:(BOOL)animated;
+- (void)setTabBarBackgroundColorFill:(BOOL)fill animated:(BOOL)animated fromStack:(BOOL)stack;
 @end
 
 @interface AWELeftSideBarWeatherLabel : UILabel

@@ -338,3 +338,18 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - `AWEDPlayerFeedPlayerViewController` / `AWEDPlayerViewController_Merge` 的 `contentView` 拉伸：首页信息流里跳过（原来会把画面层拉到 852，而表格仍是 769，二者打架）。
 
 **代价**：开启全屏时视频画面不再向上增高一条底栏；开关只影响底栏外观（背景/图标）。**收益**：切换不再触发任何重排，抬升、半屏、灰条、卡死从结构上不可能再出现。
+
+### 追加三：按 2Vrkswz/DYYY_Re 的实现重做首页全屏（2026-12-31）
+
+**上一版的错**：为了绝对稳定，把全屏开关退化成"只改底栏外观"，结果功能等于失效（不开全屏、底栏也不透明）。根因是参考实现里"全屏"从来不是靠一层外观凑出来的。
+
+**参考实现的原理（2Vrkswz/DYYY_Re，已读源码确认）**：
+
+1. **行高源接管**：`AWEFeedTableViewController` 的 `tableViewBottomInsetForAllPlatform`（→0）、`cellHeight`、`tableView:heightForRowAtIndexPath:`、`smartSlidePageSnapCellHeightForIndex:`（→屏高）在开关打开时统一返回整屏高。行列基准从"数据源"这一层就变成 852，新建 cell 天生 852。
+2. **表高跟随**：`AWEFeedTableView -setFrame:` 与 `-layoutSubviews` 只把"少一条底栏"(769)的框补成 852，其它（半屏/弹窗/横屏）放行；全屏关闭时走「父容器高 - 底栏高」回到原生。
+3. **一次性对齐**：`DYYYRestoreFullScreenFeedTableIfNeeded` 在 `applyTableViewLayoutForAllPlatform` / `viewWillAppear` / `viewDidAppear` 时检查"表还是 769 或可见 cell 还是 769"，命中就补表高 + `beginUpdates/endUpdates` 让老 cell 用新行高重排 + 把 offset 落到 `row × 屏高`。**只在几何不一致时执行一次**，不是每帧。
+4. **底栏透明是"拦"出来的**：`selectedItemTypeShouldShouldTabBarBackgroundColorFill` 返回 NO、`setTabBarBackgroundColorFill:animated:`（含 fromStack 变体）把 fill 强制成 NO、`AWETabBarSkinContainerView -setHidden:` 拒绝取消隐藏；外加把 `AWENormalModeTabBar` 自身 `backgroundColor`、各类 BarBackground/Blur/Gradient 子视图的底色清空、分割线隐藏。
+
+**本轮改动**：上述 1~4 全部移植，判据换成本仓库的 `DYYYIsInDetailVideoPage` / `DYYYIsPortraitScreenAndView`（详情页、主页、直播、POI 半屏一律不套首页全屏）。同时撤掉上一版加的两处"首页不改几何"守卫（交互层高度、播放器 contentView），让它们重新按开关生效——现在行高源已经是 852，这两处和表格不再打架。
+
+**与上一轮 watchdog 的关系**：之前炸是因为"只改表高不改行高源"，表 852、行 769 长期混排，`endUpdates` 时被迫按两种基准反复重排。现在行高源先行接管，`endUpdates` 只是把老 cell 从 769 统一到 852 的一次性动作。
