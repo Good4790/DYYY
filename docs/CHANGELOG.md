@@ -441,3 +441,16 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 1. 新增 `%hook AWEFeedTableViewController` 接管行高源：`cellHeight`、`heightForRowAtIndexPath:`、`tableView:heightForRowAtIndexPath:`、`smartSlidePageSnapCellHeightForIndex:` 一律返回 `DYYYFeedPageHeight()`（全屏=屏高，非全屏=屏高−底栏）。判据 `DYYYShouldPinFeedRowHeight()`：竖屏 + 已上屏 + 非详情/个人主页。
 2. 这样"表高 == 行高"成为构造性事实，`dyyy_invalidateRowHeightsFrom:to:` 的 `页号 × 新表高` 才是对的（上一版按宿主回报行高算，宿主没实现 delegate 就退回表高，等于没改）。
 3. `DYYYNormalizePlayerSurfaceInCellView` 改为：`contentView.origin.y = 0`、高度 = 父容器 `bounds.height`（幂等），彻底消掉"在变高容器里居中"导致的 41.5 下沉。详情页/个人主页仍原样放行。
+
+### 追加十一：切换后强制底部容器重排（2026-12-31）
+
+**用户实测（追加十之后）**：开→关仍是**整体抬高一个底栏**，偶尔一两条正常；关→开也变成同样抬一个底栏，但**刷几条后一闪就恢复**。
+
+**判读**：
+- 累计式错位消失了（行高/表高同源起作用），41.5 的居中下沉也消失了（画面层钉原点起作用），剩下的只有**恒定 83**。
+- 关→开"刷几条后一闪恢复"= 那条 cell 被重建了，重建后立刻正常 → 说明错位是**某一个子容器的残留状态**，不是表/cell 几何。
+- 指向 `AWEConcernCellLastView`：它按"已应用偏移"记账（全屏 -83，关闭 +83），但切换开关后抖音**不一定会重新布局它**，于是它还停在 -83，整条视频看起来就抬高一个底栏；偶尔被别的时机重排过的几条正常。
+
+**改动**：新增 `DYYYForceConcernViewRelayout()` / `DYYYForceConcernRelayoutInCell()`（递归找 `AWEConcernCellLastView`，`setNeedsLayout` + `layoutIfNeeded`），在
+1. 表高变化后的重建收尾阶段对所有 `visibleCells` 各跑一次；
+2. `AWEFeedTableViewCell -didMoveToWindow` 各跑一次（复用回来的 cell 不带着旧偏移上场）。

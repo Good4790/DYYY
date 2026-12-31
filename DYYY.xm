@@ -8226,6 +8226,28 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 // 预加载池里的 cell/播放器是在旧基准下建好的：它们的 viewDidLayoutSubviews 可能早就跑完了，
 // 切换开关后不会自动按新基准再跑一次，于是"前几个视频"必定错位。
 // 这里在 cell 每次布局/挂窗口时，直接按当前模式把播放器画面层高度归一（幂等，不动几何）。
+// AWEConcernCellLastView 是按"已应用偏移"记账的：全屏时整体上移一个底栏，关掉时再加回来。
+// 但切换开关后抖音并不一定会重新布局这个底部容器 —— 它还停在 -83，于是整条视频看着
+// "抬高一个底栏"，只有偶尔被别的时机重排过的几条是正常的。切换时显式逼它重排一次即可。
+static void DYYYForceConcernViewRelayout(UIView *view, Class concernClass, int depth) {
+    if (!view || !concernClass || depth > 6) return;
+    if ([view isKindOfClass:concernClass]) {
+        [view setNeedsLayout];
+        [view layoutIfNeeded];
+        return;
+    }
+    for (UIView *subview in view.subviews) {
+        DYYYForceConcernViewRelayout(subview, concernClass, depth + 1);
+    }
+}
+
+static void DYYYForceConcernRelayoutInCell(UIView *cellView) {
+    if (!cellView) return;
+    Class concernClass = %c(AWEConcernCellLastView);
+    if (!concernClass) return;
+    DYYYForceConcernViewRelayout(cellView, concernClass, 0);
+}
+
 static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
     if (!cellView) return;
     Class feedPlayerClass = %c(AWEDPlayerFeedPlayerViewController);
@@ -8453,6 +8475,7 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
       }
       for (UITableViewCell *cell in self.visibleCells) {
           DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
+          DYYYForceConcernRelayoutInCell((UIView *)cell);
       }
       [self dyyy_raiseCurrentPageCellIfNeeded];
       [CATransaction commit];
@@ -8558,6 +8581,8 @@ static BOOL DYYYShouldPinFeedRowHeight(UIViewController *vc) {
 - (void)didMoveToWindow {
     %orig;
     DYYYNormalizePlayerSurfaceInCellView((UIView *)self);
+    // 上屏/复用回来时把底部容器拉到当前模式的偏移，避免带着上一次的 -83 上场
+    DYYYForceConcernRelayoutInCell((UIView *)self);
 }
 
 %end
