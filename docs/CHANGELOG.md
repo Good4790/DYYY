@@ -427,3 +427,17 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
    重建前问一次、重建后问一次，偏移只按**行高**落页；行高没变就一个像素都不动。
 2. 新增 `DYYYDropFeedPreload()`：切换时先取消预加载任务/清空预加载池（在 feedVC、table、delegate/datasource 上试 `cancelPreloadCellAndVideo`、`cancelPreloadDouyinAwemes`、`cancelPreloadFeedVideoContent`、`cancelPreloadFeedUnreadVideoContent`、`cancelPreload`、`clearPreload`、`cancelAllPreload`，再对名字含 FeedPreload/PreloadFeed/CellPreload/PreloadCell/VideoPreload 且带 `sharedInstance/sharedManager/defaultManager` 的单例做同样调用），全部 `respondsToSelector` + `@try` 双重守卫；扫描类表用 `dispatch_once` 只做一次。
 3. 重建后再对 `visibleCells` 跑一次 `DYYYNormalizePlayerSurfaceInCellView` 并重新提层。
+
+### 追加十：行高源与表高同源 + 画面层钉到容器原点（2026-12-31）
+
+**用户实测（上一版）**：开→关后第 3、4 条抬到**半屏以上**，之后稳定成抬一个底栏，很少正常；关→开后下降**半个底栏且一直不恢复**；两种情况**个人主页的视频都正常**，从个人主页返回首页后关→开自行恢复、开→关仍错。
+
+**判读**：
+- "第 0 页正常、往后越来越歪、页号大时到半屏" = 行高与表高不同源，每页累计一个底栏差。
+- "下降 41.5 = (852-769)/2 且不恢复" = 播放器**画面层在变高的容器里被居中**（上下各让 41.5），不是偏移问题。
+- "个人主页正常" = 那边不经过我们的表高/行高接管，也证明修正方向对。
+
+**改动**：
+1. 新增 `%hook AWEFeedTableViewController` 接管行高源：`cellHeight`、`heightForRowAtIndexPath:`、`tableView:heightForRowAtIndexPath:`、`smartSlidePageSnapCellHeightForIndex:` 一律返回 `DYYYFeedPageHeight()`（全屏=屏高，非全屏=屏高−底栏）。判据 `DYYYShouldPinFeedRowHeight()`：竖屏 + 已上屏 + 非详情/个人主页。
+2. 这样"表高 == 行高"成为构造性事实，`dyyy_invalidateRowHeightsFrom:to:` 的 `页号 × 新表高` 才是对的（上一版按宿主回报行高算，宿主没实现 delegate 就退回表高，等于没改）。
+3. `DYYYNormalizePlayerSurfaceInCellView` 改为：`contentView.origin.y = 0`、高度 = 父容器 `bounds.height`（幂等），彻底消掉"在变高容器里居中"导致的 41.5 下沉。详情页/个人主页仍原样放行。

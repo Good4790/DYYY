@@ -8239,26 +8239,20 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
             UIView *contentView = [(id)vc contentView];
             UIView *host = contentView ? contentView.superview : nil;
             if (!contentView || !host) return;
-            CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-            CGFloat hostH = host.frame.size.height;
-            if (screenH <= 0.0 || hostH <= 0.0) return;
-            CGFloat current = contentView.frame.size.height;
-            CGFloat target = current;
-            if (DYYYGetBool(@"DYYYEnableFullScreen")) {
-                if (gCurrentTabBarHeight > 0 && fabs(current - (hostH - gCurrentTabBarHeight)) < 0.5) {
-                    target = hostH;
-                } else if (gCurrentTabBarHeight > 0 && fabs(current - (hostH - gCurrentTabBarHeight * 2)) < 0.5) {
-                    target = hostH - gCurrentTabBarHeight;
-                }
-            } else if (hostH < screenH - 0.5 && fabs(current - screenH) <= 1.0) {
-                // 从全屏切回：画面层还停在 852，父容器已经是 769
-                target = hostH;
-            }
-            if (fabs(target - current) > 0.5) {
+            // 画面层必须和自己的父容器同源：origin.y=0、高度=父容器高。
+            // 宿主默认靠 autoresizing 让它在容器里"居中"，容器从 769 变成 852（或反过来）时
+            // 高度不变就变成上下各让 (852-769)/2 = 41.5 —— 这就是"下降半个底栏且一直不恢复"。
+            if (DYYYIsInDetailVideoPage(vc)) return;   // 个人主页/详情页保持原生
+            CGRect hostBounds = host.bounds;
+            CGFloat hostH = hostBounds.size.height;
+            if (hostH <= 0.0) return;
+            CGRect f = contentView.frame;
+            BOOL needs = fabs(f.size.height - hostH) > 0.5 || fabs(f.origin.y) > 0.5;
+            if (needs) {
                 [CATransaction begin];
                 [CATransaction setDisableActions:YES];
-                CGRect f = contentView.frame;
-                f.size.height = target;
+                f.origin.y = 0.0;
+                f.size.height = hostH;
                 contentView.frame = f;
                 [CATransaction commit];
             }
@@ -8341,22 +8335,6 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
           [strongSelf dyyy_invalidateRowHeightsFrom:oldHeight to:target];
         });
     }
-}
-
-// 宿主真正的分页网格是"行高"，不是"表高"。
-// 旧实现用表高去重算偏移（targetY = 页号 × 新表高），只要行高没跟着表高变，
-// 偏移就会被多推/少推 83 × 页号 —— 这正是"开→关 后越往后越抬一个底栏、很少正常"的来历
-// （第 0 页永远正常，所以"很少正常"）。这里改成：先问宿主当前页的行高，重建后再问一次，
-// 偏移只按行高重新落页；行高没变就一个像素都不动。
-static CGFloat DYYYHostRowHeightForRow(UITableView *table, NSInteger row) {
-    if (!table) return 0.0;
-    id delegate = table.delegate;
-    if (delegate && [delegate respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)]) {
-        NSIndexPath *indexPath = [NSIndexPath indexPathForRow:(row < 0 ? 0 : row) inSection:0];
-        CGFloat height = [delegate tableView:table heightForRowAtIndexPath:indexPath];
-        if (height > 1.0) return height;
-    }
-    return 0.0;
 }
 
 // 抖音把"下几条"的 cell 与播放器提前建好，放在自己的预加载池里（不在 UITableView 的复用池内），
@@ -8453,11 +8431,10 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
     if (fabs(oldHeight - newHeight) <= 0.5) return;
     if (!self.window || self.isDragging || self.isDecelerating || self.isTracking) return;
 
-    // 页号按"当前行高"算，而不是按表高算
-    CGFloat rowBefore = DYYYHostRowHeightForRow(self, (NSInteger)lround(self.contentOffset.y / oldHeight));
-    CGFloat gridBefore = rowBefore > 1.0 ? rowBefore : oldHeight;
-    NSInteger page = (NSInteger)lround(self.contentOffset.y / gridBefore);
+    // 表高 == 行高（下面把行高源接管成同一个值），所以页号直接用表高算就是准的
+    NSInteger page = (NSInteger)lround(self.contentOffset.y / oldHeight);
     if (page < 0) page = 0;
+    CGFloat targetY = page * newHeight;
 
     UIViewController *feedVC = [DYYYUtils firstAvailableViewControllerFromView:self];
 
@@ -8467,12 +8444,8 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
     [self reloadData];
     [CATransaction commit];
 
-    // 重建后再问一次行高：行高没变 → 偏移保持原样（这正是抬升的来源，以前被我们改坏了）
     dispatch_async(dispatch_get_main_queue(), ^{
       if (!self.window) return;
-      CGFloat rowAfter = DYYYHostRowHeightForRow(self, page);
-      CGFloat gridAfter = rowAfter > 1.0 ? rowAfter : newHeight;
-      CGFloat targetY = page * gridAfter;
       [CATransaction begin];
       [CATransaction setDisableActions:YES];
       if (fabs(self.contentOffset.y - targetY) > 1.0) {
@@ -8514,6 +8487,63 @@ static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
             [CATransaction commit];
         }
     }
+}
+
+%end
+
+// 让"行高"和"表高"永远同源：全屏=屏高，非全屏=屏高-底栏。
+// 之前只改表高、没接管行高源，宿主按自己的缓存行高铺 cell，表高变了行高不变，
+// 于是每翻一页就多/少一个底栏：第 0 页正常、越往后越歪，页号大时甚至抬到半屏 ——
+// 这正是"开→关后很多条抬一个底栏、少数正常""关→开后下降半个底栏不恢复"的同一笔账。
+static CGFloat DYYYFeedPageHeight(void) {
+    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    if (screenH <= 0.0) return 0.0;
+    if (DYYYGetBool(@"DYYYEnableFullScreen")) return screenH;
+    if (gCurrentTabBarHeight > 0.0) return screenH - gCurrentTabBarHeight;
+    return 0.0;
+}
+
+// 只在"竖屏 + 已上屏 + 不是详情/个人主页"的首页信息流里接管
+static BOOL DYYYShouldPinFeedRowHeight(UIViewController *vc) {
+    if (!vc) return NO;
+    if (DYYYIsInDetailVideoPage(vc)) return NO;
+    CGSize screenSize = [UIScreen mainScreen].bounds.size;
+    if (screenSize.height <= screenSize.width) return NO;
+    UIView *view = [vc isViewLoaded] ? vc.view : nil;
+    if (!view || !view.window) return NO;
+    UIWindow *keyWindow = [DYYYUtils getActiveWindow];
+    if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) return NO;   // 非手机竖屏主窗口
+    return YES;
+}
+
+%hook AWEFeedTableViewController
+
+- (CGFloat)cellHeight {
+    CGFloat orig = %orig;
+    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
+    CGFloat pageH = DYYYFeedPageHeight();
+    return pageH > 1.0 ? pageH : orig;
+}
+
+- (CGFloat)heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    CGFloat orig = %orig;
+    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
+    CGFloat pageH = DYYYFeedPageHeight();
+    return pageH > 1.0 ? pageH : orig;
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    CGFloat orig = %orig;
+    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
+    CGFloat pageH = DYYYFeedPageHeight();
+    return pageH > 1.0 ? pageH : orig;
+}
+
+- (CGFloat)smartSlidePageSnapCellHeightForIndex:(NSInteger)index {
+    CGFloat orig = %orig;
+    if (!DYYYShouldPinFeedRowHeight(self)) return orig;
+    CGFloat pageH = DYYYFeedPageHeight();
+    return pageH > 1.0 ? pageH : orig;
 }
 
 %end
