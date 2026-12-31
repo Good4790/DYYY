@@ -8343,39 +8343,146 @@ static void DYYYNormalizePlayerSurfaceInCellView(UIView *cellView) {
     }
 }
 
+// 宿主真正的分页网格是"行高"，不是"表高"。
+// 旧实现用表高去重算偏移（targetY = 页号 × 新表高），只要行高没跟着表高变，
+// 偏移就会被多推/少推 83 × 页号 —— 这正是"开→关 后越往后越抬一个底栏、很少正常"的来历
+// （第 0 页永远正常，所以"很少正常"）。这里改成：先问宿主当前页的行高，重建后再问一次，
+// 偏移只按行高重新落页；行高没变就一个像素都不动。
+static CGFloat DYYYHostRowHeightForRow(UITableView *table, NSInteger row) {
+    if (!table) return 0.0;
+    id delegate = table.delegate;
+    if (delegate && [delegate respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)]) {
+        NSIndexPath *indexPath = [NSIndexPath indexPathForRow:(row < 0 ? 0 : row) inSection:0];
+        CGFloat height = [delegate tableView:table heightForRowAtIndexPath:indexPath];
+        if (height > 1.0) return height;
+    }
+    return 0.0;
+}
+
+// 抖音把"下几条"的 cell 与播放器提前建好，放在自己的预加载池里（不在 UITableView 的复用池内），
+// reloadData 丢不掉它们；切换开关后它们还按旧基准显示，就是"前几条必定错"的来源。
+// 切换时把预加载任务与池一起取消，让宿主按新基准重新预加载。
+static NSArray<NSString *> *DYYYPreloadSingletonClassNames(void) {
+    static NSMutableArray<NSString *> *names = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        names = [NSMutableArray array];
+        unsigned int count = 0;
+        Class *classes = objc_copyClassList(&count);
+        NSArray<NSString *> *factorySels = @[ @"sharedInstance", @"sharedManager", @"defaultManager", @"sharedPreloader" ];
+        for (unsigned int i = 0; i < count; i++) {
+            Class cls = classes[i];
+            if (!cls) continue;
+            const char *name = class_getName(cls);
+            if (!name) continue;
+            NSString *clsName = @(name);
+            // 只碰信息流/播放器/小区这一层的预加载类，避免把广告、下载、直播的预加载一起搅动
+            BOOL feedScoped = [clsName rangeOfString:@"FeedPreload"].location != NSNotFound ||
+                              [clsName rangeOfString:@"PreloadFeed"].location != NSNotFound ||
+                              [clsName rangeOfString:@"CellPreload"].location != NSNotFound ||
+                              [clsName rangeOfString:@"PreloadCell"].location != NSNotFound ||
+                              [clsName rangeOfString:@"VideoPreload"].location != NSNotFound;
+            if (!feedScoped) {
+                continue;
+            }
+            Class meta = object_getClass((id)cls);
+            for (NSString *factory in factorySels) {
+                if (class_respondsToSelector(meta, NSSelectorFromString(factory))) {
+                    [names addObject:clsName];
+                    break;
+                }
+            }
+        }
+        if (classes) free(classes);
+    });
+    return names;
+}
+
+static void DYYYCallPreloadCancelOn(id target, NSArray<NSString *> *cancelSels) {
+    if (!target || target == [NSNull null]) return;
+    for (NSString *selName in cancelSels) {
+        SEL sel = NSSelectorFromString(selName);
+        if (![target respondsToSelector:sel]) continue;
+        @try {
+            ((void (*)(id, SEL))objc_msgSend)(target, sel);
+        } @catch (NSException *e) {
+            (void)e;
+        }
+    }
+}
+
+static void DYYYDropFeedPreload(UIViewController *feedVC, UITableView *table) {
+    NSArray<NSString *> *cancelSels = @[
+        @"cancelPreloadCellAndVideo",
+        @"cancelPreloadDouyinAwemes",
+        @"cancelPreloadFeedVideoContent",
+        @"cancelPreloadFeedUnreadVideoContent",
+        @"cancelPreload",
+        @"clearPreload",
+        @"cancelAllPreload",
+    ];
+
+    // 1) 首页这条链上自身可能就带预加载入口
+    DYYYCallPreloadCancelOn(feedVC, cancelSels);
+    DYYYCallPreloadCancelOn(table, cancelSels);
+    DYYYCallPreloadCancelOn(table.delegate, cancelSels);
+    DYYYCallPreloadCancelOn(table.dataSource, cancelSels);
+
+    // 2) 全局预加载单例（AWEAwemePreloadFeedManager / AFDFeedPreloader / AWEFeedCellPreloadContainer 之类）
+    NSArray<NSString *> *factorySels = @[ @"sharedInstance", @"sharedManager", @"defaultManager", @"sharedPreloader" ];
+    for (NSString *clsName in DYYYPreloadSingletonClassNames()) {
+        Class cls = NSClassFromString(clsName);
+        if (!cls) continue;
+        id instance = nil;
+        for (NSString *factory in factorySels) {
+            SEL sel = NSSelectorFromString(factory);
+            if (!class_respondsToSelector(object_getClass((id)cls), sel)) continue;
+            @try {
+                instance = ((id (*)(id, SEL))objc_msgSend)((id)cls, sel);
+            } @catch (NSException *e) {
+                instance = nil;
+            }
+            if (instance) break;
+        }
+        if (instance) DYYYCallPreloadCancelOn(instance, cancelSels);
+    }
+}
+
 - (void)dyyy_invalidateRowHeightsFrom:(CGFloat)oldHeight to:(CGFloat)newHeight {
     if (oldHeight <= 1.0 || newHeight <= 1.0) return;
     if (fabs(oldHeight - newHeight) <= 0.5) return;
     if (!self.window || self.isDragging || self.isDecelerating || self.isTracking) return;
 
-    NSInteger page = (NSInteger)lround(self.contentOffset.y / oldHeight);
+    // 页号按"当前行高"算，而不是按表高算
+    CGFloat rowBefore = DYYYHostRowHeightForRow(self, (NSInteger)lround(self.contentOffset.y / oldHeight));
+    CGFloat gridBefore = rowBefore > 1.0 ? rowBefore : oldHeight;
+    NSInteger page = (NSInteger)lround(self.contentOffset.y / gridBefore);
     if (page < 0) page = 0;
 
-    // 只做 endUpdates 只能让"将要新建"的行拿到新行高；已经建好并躺在复用池里的 cell
-    // （预加载的那几条）以及它们内部按旧高度居中摆放的画面层，仍然按旧基准显示，
-    // 表现就是"切换后前几条/很多条抬升一个底栏，或者下降半个底栏（=(852-769)/2 的居中差）"。
-    // 一次性重建是唯一能把"可见 cell + 复用池 + 画面层"全部拉到新基准的动作，
-    // 只做一次、目标页偏移保持不动。
-    CGFloat targetY = page * newHeight;
+    UIViewController *feedVC = [DYYYUtils firstAvailableViewControllerFromView:self];
+
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
+    DYYYDropFeedPreload(feedVC, self);
     [self reloadData];
-    if (fabs(self.contentOffset.y - targetY) > 1.0) {
-        [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
-    }
     [CATransaction commit];
 
-    // 重建后紧跟一帧再兜一次偏移：宿主会在 reload 后自己动一次 contentOffset
-    __weak AWEFeedTableView *weakTable = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.05 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      AWEFeedTableView *table = weakTable;
-      if (!table) return;
-      if (fabs(table.contentOffset.y - targetY) > 1.0) {
-          [CATransaction begin];
-          [CATransaction setDisableActions:YES];
-          [table setContentOffset:CGPointMake(table.contentOffset.x, targetY) animated:NO];
-          [CATransaction commit];
+    // 重建后再问一次行高：行高没变 → 偏移保持原样（这正是抬升的来源，以前被我们改坏了）
+    dispatch_async(dispatch_get_main_queue(), ^{
+      if (!self.window) return;
+      CGFloat rowAfter = DYYYHostRowHeightForRow(self, page);
+      CGFloat gridAfter = rowAfter > 1.0 ? rowAfter : newHeight;
+      CGFloat targetY = page * gridAfter;
+      [CATransaction begin];
+      [CATransaction setDisableActions:YES];
+      if (fabs(self.contentOffset.y - targetY) > 1.0) {
+          [self setContentOffset:CGPointMake(self.contentOffset.x, targetY) animated:NO];
       }
+      for (UITableViewCell *cell in self.visibleCells) {
+          DYYYNormalizePlayerSurfaceInCellView((UIView *)cell);
+      }
+      [self dyyy_raiseCurrentPageCellIfNeeded];
+      [CATransaction commit];
     });
 }
 

@@ -415,3 +415,15 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - 偏移按"旧基准下的页号 × 新基准"设置，并在 0.05s 后再兜一次（宿主 reload 后会自己动一次 contentOffset）。
 
 **代价**：切换开关的那一下，当前页会重建一次（视频重载/闪一下）。这是把"可见 + 预加载 + 内部布局"一次性拉齐的唯一可靠手段。
+
+### 追加九：切换时丢弃预加载池 + 偏移只按宿主行高重算（2026-12-31）
+
+**用户现象**：开→关后**很多条**视频抬升一个底栏，很少正常；关→开后抬到半屏，刷几条后自己恢复。
+
+**定位**：旧版切换时用**表高**重算偏移（`页号 × 新表高`）。但宿主真正的分页网格是**行高**：行高不随表高变，偏移却被按表高改写，于是每页多/少 83pt，第 0 页永远正常、越往后越歪 —— 正好对应"很多条抬升、很少正常"，也对应"刷几条后自己恢复"（宿主重排时又按自己的网格snap回去）。
+
+**改动**：
+1. `dyyy_invalidateRowHeightsFrom:to:` 改为 `DYYYHostRowHeightForRow()` 向宿主 `tableView:heightForRowAtIndexPath:` 现问当前页行高；
+   重建前问一次、重建后问一次，偏移只按**行高**落页；行高没变就一个像素都不动。
+2. 新增 `DYYYDropFeedPreload()`：切换时先取消预加载任务/清空预加载池（在 feedVC、table、delegate/datasource 上试 `cancelPreloadCellAndVideo`、`cancelPreloadDouyinAwemes`、`cancelPreloadFeedVideoContent`、`cancelPreloadFeedUnreadVideoContent`、`cancelPreload`、`clearPreload`、`cancelAllPreload`，再对名字含 FeedPreload/PreloadFeed/CellPreload/PreloadCell/VideoPreload 且带 `sharedInstance/sharedManager/defaultManager` 的单例做同样调用），全部 `respondsToSelector` + `@try` 双重守卫；扫描类表用 `dispatch_once` 只做一次。
+3. 重建后再对 `visibleCells` 跑一次 `DYYYNormalizePlayerSurfaceInCellView` 并重新提层。
