@@ -90,42 +90,104 @@ static BOOL DYYYFullScreenAppliesToFeedVC(AWEFeedTableViewController *feedVC) {
 
 // 把首页表格从"少一条底栏"补到整屏；行高源已经交给 cellHeight 系列，
 // 这里只负责把表高和已存在 cell 的行高对齐（宿主做不到，必须我们兜一次）。
-static void DYYYStretchFullScreenFeedTableIfNeeded(AWEFeedTableViewController *feedVC) {
-    if (!DYYYFullScreenAppliesToFeedVC(feedVC)) return;
+static CGFloat DYYYFeedTargetRowHeight(void) {
     CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
-    if (screenH <= 0.0) return;
+    if (screenH <= 0.0) return 0.0;
+    if (DYYYGetBool(@"DYYYEnableFullScreen")) return screenH;
+    if (gCurrentTabBarHeight > 0.0) return screenH - gCurrentTabBarHeight;
+    return 0.0;
+}
+
+// 把表格与已存在 cell 的行高统一到"当前基准"（全屏=屏高，关=屏高-底栏）。
+// 两个方向都要做：开→关 时如果只补表高不管老 cell，就会看到视频被顶到上半屏、
+// 下方整片灰（IMG_2426）。宿主自己不会因为 delegate 返回值变了就丢弃行高缓存，
+// 必须我们调一次 endUpdates 让它按新基准重排。
+static void DYYYReconcileFeedRowHeight(AWEFeedTableViewController *feedVC) {
+    if (!feedVC) return;
+    if (DYYYIsInDetailVideoPage(feedVC)) return;
+    if (!DYYYIsPortraitScreenAndView(feedVC)) return;
+    CGFloat target = DYYYFeedTargetRowHeight();
+    if (target <= 0.0) return;
     if (![feedVC respondsToSelector:@selector(tableView)]) return;
     UITableView *tv = feedVC.tableView;
     if (![tv isKindOfClass:[UITableView class]] || !tv.window) return;
 
-    BOOL frameChanged = NO;
-    if (fabs(tv.frame.origin.y) <= 1.0 && tv.frame.size.height > 0.0 && tv.frame.size.height < screenH - 0.5 && tv.frame.size.height >= screenH - 160.0) {
-        CGRect f = tv.frame;
-        f.size.height = screenH;
-        tv.frame = f;
-        frameChanged = YES;
+    CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+    CGFloat alt = DYYYGetBool(@"DYYYEnableFullScreen") ? (screenH - gCurrentTabBarHeight) : screenH;
+
+    BOOL tableMismatch = NO;
+    if (fabs(tv.frame.origin.y) <= 1.0 && tv.frame.size.height > 0.0 && fabs(tv.frame.size.height - target) > 1.0) {
+        // 只接受"两种基准之间"的差异，别去动半屏/弹窗/自定义尺寸
+        if (fabs(tv.frame.size.height - alt) <= 1.0 || (gCurrentTabBarHeight > 0 && fabs(tv.frame.size.height - (screenH - gCurrentTabBarHeight)) <= 1.0)) {
+            tableMismatch = YES;
+        }
     }
 
-    BOOL cellHeightShort = NO;
-    NSIndexPath *topIndex = nil;
+    NSIndexPath *anchorIndex = nil;
+    BOOL cellMismatch = NO;
     for (UITableViewCell *cell in tv.visibleCells) {
-        if (cell.frame.size.height > 0.0 && cell.frame.size.height < screenH - 1.0 && cell.frame.size.height >= screenH - 160.0) {
-            cellHeightShort = YES;
-            topIndex = [tv indexPathForCell:cell];
-            break;
-        }
+        CGFloat h = cell.frame.size.height;
+        if (h <= 0.0) continue;
+        if (fabs(h - target) <= 1.0) continue;
+        BOOL inEitherGrid = (fabs(h - screenH) <= 1.0) || (gCurrentTabBarHeight > 0 && fabs(h - (screenH - gCurrentTabBarHeight)) <= 1.0);
+        if (!inEitherGrid) continue;
+        cellMismatch = YES;
+        anchorIndex = [tv indexPathForCell:cell];
+        break;
     }
 
-    if (frameChanged || cellHeightShort) {
-        [tv beginUpdates];
-        [tv endUpdates];
-        if (topIndex) {
-            CGFloat targetY = topIndex.row * screenH;
-            if (fabs(tv.contentOffset.y - targetY) > 1.0 && targetY >= 0.0) {
-                [tv setContentOffset:CGPointMake(tv.contentOffset.x, targetY) animated:NO];
-            }
+    if (anchorIndex == nil) {
+        // 可见 cell 都对：锚点取当前页号
+        NSInteger row = (NSInteger)lround(tv.contentOffset.y / target);
+        if (row < 0) row = 0;
+        anchorIndex = [NSIndexPath indexPathForRow:row inSection:0];
+    }
+
+    if (!tableMismatch && !cellMismatch) return;
+
+    // 先按旧基准算出"当前在第几页"，再换算到新基准，避免换基准后整页错位
+    CGFloat oldStep = cellMismatch ? ((fabs(screenH - target) > 1.0) ? screenH : target) : target;
+    NSInteger page = oldStep > 1.0 ? (NSInteger)lround(tv.contentOffset.y / oldStep) : anchorIndex.row;
+    if (page < 0) page = 0;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (tableMismatch) {
+        CGRect f = tv.frame;
+        f.size.height = target;
+        tv.frame = f;
+    }
+    [tv beginUpdates];
+    [tv endUpdates];
+    CGFloat targetY = page * target;
+    if (fabs(tv.contentOffset.y - targetY) > 1.0) {
+        [tv setContentOffset:CGPointMake(tv.contentOffset.x, targetY) animated:NO];
+    }
+    [CATransaction commit];
+}
+
+// 递归找首页信息流 VC（只取在窗口里的），开关变化后即时对齐
+static void DYYYReconcileAllFeedTablesInVC(UIViewController *vc, int depth) {
+    if (!vc || depth > 8) return;
+    Class feedVCClass = NSClassFromString(@"AWEFeedTableViewController");
+    if (feedVCClass && [vc isKindOfClass:feedVCClass]) {
+        if (vc.isViewLoaded && vc.view.window) {
+            DYYYReconcileFeedRowHeight((AWEFeedTableViewController *)vc);
         }
     }
+    for (UIViewController *child in vc.childViewControllers) {
+        DYYYReconcileAllFeedTablesInVC(child, depth + 1);
+    }
+    UIViewController *presented = vc.presentedViewController;
+    if (presented) {
+        DYYYReconcileAllFeedTablesInVC(presented, depth + 1);
+    }
+}
+
+static void DYYYReconcileAllFeedTables(void) {
+    UIWindow *win = [DYYYUtils getActiveWindow];
+    if (!win || !win.rootViewController) return;
+    DYYYReconcileAllFeedTablesInVC(win.rootViewController, 0);
 }
 static CGFloat originalTabBarHeight = kInvalidHeight;
 static NSString *const kDYYYGlobalTransparencyKey = @"DYYYGlobalTransparency";
@@ -8020,6 +8082,26 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
+
+    // 全屏关闭后把之前被拉高的画面层收回原生高度：宿主只按自己的基准布局，
+    // 我们拉过的那一截没人收，留着就是"视频顶到上半屏、下面一片灰"。
+    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
+        UIView *cv = self.contentView;
+        UIView *host = cv ? cv.superview : nil;
+        if (cv && host) {
+            CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+            CGFloat hostH = host.frame.size.height;
+            if (screenH > 0.0 && hostH > 0.0 && hostH < screenH - 0.5 && fabs(cv.frame.size.height - screenH) <= 1.0) {
+                CGRect cf = cv.frame;
+                cf.size.height = hostH;
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                cv.frame = cf;
+                [CATransaction commit];
+            }
+        }
+    }
+
     if (DYYYGetBool(@"DYYYEnableFullScreen")) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
@@ -8097,6 +8179,26 @@ static void DYYYClearFooterSoon(UIView *view) {
 
 - (void)viewDidLayoutSubviews {
     %orig;
+
+    // 全屏关闭后把之前被拉高的画面层收回原生高度：宿主只按自己的基准布局，
+    // 我们拉过的那一截没人收，留着就是"视频顶到上半屏、下面一片灰"。
+    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
+        UIView *cv = self.contentView;
+        UIView *host = cv ? cv.superview : nil;
+        if (cv && host) {
+            CGFloat screenH = [UIScreen mainScreen].bounds.size.height;
+            CGFloat hostH = host.frame.size.height;
+            if (screenH > 0.0 && hostH > 0.0 && hostH < screenH - 0.5 && fabs(cv.frame.size.height - screenH) <= 1.0) {
+                CGRect cf = cv.frame;
+                cf.size.height = hostH;
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                cv.frame = cf;
+                [CATransaction commit];
+            }
+        }
+    }
+
     if (DYYYGetBool(@"DYYYEnableFullScreen")) {
         UIView *contentView = self.contentView;
         if (contentView && contentView.superview) {
@@ -8250,20 +8352,20 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 // 宿主算完布局后再兜一次：表高补齐 + 老 cell 行高对齐 + 偏移落到整页网格
 - (void)applyTableViewLayoutForAllPlatform {
     %orig;
-    DYYYStretchFullScreenFeedTableIfNeeded(self);
+    DYYYReconcileFeedRowHeight(self);
 }
 
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
-    DYYYStretchFullScreenFeedTableIfNeeded(self);
+    DYYYReconcileFeedRowHeight(self);
 }
 
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
-    DYYYStretchFullScreenFeedTableIfNeeded(self);
+    DYYYReconcileFeedRowHeight(self);
     __weak AWEFeedTableViewController *weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-      DYYYStretchFullScreenFeedTableIfNeeded(weakSelf);
+      DYYYReconcileFeedRowHeight(weakSelf);
     });
 }
 
@@ -10029,6 +10131,21 @@ static void DYYYInstallAdaptiveHiders(void) {
 }
 
 %ctor {
+    // 开关一改（不管在设置页还是浮窗里）就对齐一次信息流行高基准：
+    // 开→关 时宿主不会因为 delegate 返回值变了就丢弃行高缓存，必须我们兜一次。
+    [[NSNotificationCenter defaultCenter] addObserverForName:NSUserDefaultsDidChangeNotification
+                                                      object:nil
+                                                       queue:nil
+                                                  usingBlock:^(NSNotification *_Nonnull note) {
+                                                    static CFAbsoluteTime lastRun = 0;
+                                                    CFAbsoluteTime now = CFAbsoluteTimeGetCurrent();
+                                                    if (now - lastRun < 0.4) return;
+                                                    lastRun = now;
+                                                    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.25 * NSEC_PER_SEC)),
+                                                                   dispatch_get_main_queue(), ^{
+                                                                     DYYYReconcileAllFeedTables();
+                                                                   });
+                                                  }];
     // 加固：启动时后台扫描一遍全部依赖类，缺失清单在设置页「兼容性自检」可见
     [DYYYCompat runScanIfNeeded];
     // 41.7.0 自适应挂载：候选类运行时校验后挂载，结果见「兼容性自检」第四段

@@ -353,3 +353,14 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 **本轮改动**：上述 1~4 全部移植，判据换成本仓库的 `DYYYIsInDetailVideoPage` / `DYYYIsPortraitScreenAndView`（详情页、主页、直播、POI 半屏一律不套首页全屏）。同时撤掉上一版加的两处"首页不改几何"守卫（交互层高度、播放器 contentView），让它们重新按开关生效——现在行高源已经是 852，这两处和表格不再打架。
 
 **与上一轮 watchdog 的关系**：之前炸是因为"只改表高不改行高源"，表 852、行 769 长期混排，`endUpdates` 时被迫按两种基准反复重排。现在行高源先行接管，`endUpdates` 只是把老 cell 从 769 统一到 852 的一次性动作。
+
+### 追加四：全屏开关「双向」对齐（2026-12-31）
+
+**真机现象**：开→关 切换后视频被顶到上半屏、下面整片灰（IMG_2426）；关→开 方向上一版已修。
+
+**根因**：`heightForRowAtIndexPath:` / `cellHeight` 的返回值变了，但 UIKit 不会因此丢弃行高缓存。关掉全屏时表高立刻回到 769（`AWEFeedTableView -layoutSubviews` 的非全屏分支），可见 cell 仍是 852 → 被表格裁掉一截，视觉上就是视频上顶、下方露灰。参考仓库的 `DYYYRestoreFullScreenFeedTableIfNeeded` 前面有 `if (!DYYYGetBool(@"DYYYEnableFullScreen")) return;`，只处理"开"的方向，关的方向它没兜（所以我们之前也没兜）。
+
+**改动**：
+- 把单向补高换成双向对齐 `DYYYReconcileFeedRowHeight(feedVC)`：目标行高 = 全屏 ? 屏高 : 屏高-底栏；只在表高/cell 高确实停在"另一种基准"时动手（半屏、弹窗、自定义尺寸一律放行）；动手时先按旧基准算出当前页号，改表高 + `beginUpdates/endUpdates` 让老 cell 按新基准重排，再把 offset 落到 `页号 × 新基准`。
+- 触发点：`applyTableViewLayoutForAllPlatform` / `viewWillAppear` / `viewDidAppear`（沿用），**新增** `NSUserDefaultsDidChangeNotification` 观察者：开关一改（0.25s 后、0.4s 节流）递归找窗口中在显示的首页信息流 VC 并对齐一次——在设置面板里切换也能立刻纠正，不必等重新进首页。
+- 播放器画面层补上"收回"分支：全屏关闭且父容器已回到 769 时，把之前被拉到 852 的 `contentView` 收回去（宿主自己不会收）。
