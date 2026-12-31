@@ -8069,20 +8069,28 @@ static void DYYYClearFooterSoon(UIView *view) {
 - (void)layoutSubviews {
     %orig;
 
-    if (DYYYGetBool(@"DYYYEnableFullScreen")) {
-        CGRect frame = self.frame;
-        frame.size.height = self.superview.frame.size.height;
-        self.frame = frame;
-    } else if (gCurrentTabBarHeight > 0) {
+    // 这里必须"值没变就不写"：原写法每次 layout 都执行 setFrame，哪怕高度一模一样也会
+    // 把 superview 标脏，于是 布局 → 改 frame → superview 再布局 形成回环，
+    // 真机上表现为切换开关后第一条/第二条视频错位、滑一会儿才好，重则主线程一直布局
+    // 退不出后台（process-exit watchdog）。
+    if (gCurrentTabBarHeight <= 0 && !DYYYGetBool(@"DYYYEnableFullScreen")) return;
+    if (!DYYYGetBool(@"DYYYEnableFullScreen")) {
         UIWindow *keyWindow = [DYYYUtils getActiveWindow];
-        if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) {
-            return;
-        }
-
-        CGRect frame = self.frame;
-        frame.size.height = self.superview.frame.size.height - gCurrentTabBarHeight;
-        self.frame = frame;
+        if (keyWindow && keyWindow.safeAreaInsets.bottom == 0) return;
     }
+    UIView *host = self.superview;
+    if (!host) return;
+    CGFloat target = host.frame.size.height;
+    if (!DYYYGetBool(@"DYYYEnableFullScreen")) target -= gCurrentTabBarHeight;
+    if (target <= 0) return;
+    if (fabs(self.frame.size.height - target) <= 0.5) return;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGRect frame = self.frame;
+    frame.size.height = target;
+    self.frame = frame;
+    [CATransaction commit];
 }
 %end
 
