@@ -588,3 +588,76 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 - 首页全屏相关函数加齐注释：`DYYYFindFeedVideoSurface()`（递归 4 层、几何判据）、`DYYYFillFeedSurfaceInCell()`、
   `DYYYFillHomeFeedPlayerSurface()`、`DYYYUnclipChainFrom()`、`DYYYRefreshHomeFeedSurfaces()`、`DYYYInstallHomeFeedFullScreenObserver()`。
 - 全量 `make clean && make` 通过，除既有的 `built with an incompatible arm64e ABI compiler`（ld 告警）外无其它告警。
+
+## 3.0.2-15 续：快滑底栏闪烁修复 + RootHide/ElleKit 适配 + 全量盘点（2027-01-02）
+
+### 现象
+
+首页快速上下滑动切换视频时，底栏位置偶尔闪一下（黑色/半透明渐变一闪而过），刷几条后自行恢复。
+
+### 根因（四处，叠加出现）
+
+1. **底部内容容器偏移是累加的**：`AWEConcernCellLastView -layoutSubviews` 里直接写
+   `subview.frame.origin.y -= gCurrentTabBarHeight`。每次布局都再减一次 83pt；快速滑动时 cell 反复复用、
+   布局反复触发，底部内容一路往上漂，肉眼就是底栏附近跳一下。关掉开关也没人把偏移加回去。
+2. **底栏「该不该隐藏背景」的判据会瞬时丢失**：只认 `button.status == 2`（选中态）。快滑/切 tab 的瞬间
+   宿主可能重建或动画底栏按钮，这一帧没有任何按钮处于选中态 → `shouldHideBackgrounds` 掉成 NO，
+   实心底色被放出来，下一帧又藏回去，就是一次闪烁。
+3. **41.7 新增的底栏背景视图没被算作「背景」**：判定只认 `_UIBarBackground` 和「高度≈底栏高的 UIView」，
+   而 41.7.0 把底栏背景拆成了独立的 `AWENormalModeTabBarBlurView` / `AWENormalModeTabBarGradientView`。
+   这两个视图漏网，宿主一刷就是一条渐变糊在视频上。
+4. **画面层查找每次布局都全树遍历**：`DYYYFillFeedSurfaceInCell` 每次 `layoutSubviews` 都递归 4 层 +
+   `convertRect:toView:` 重新找画面层。快滑时一帧内好几个 cell 同时布局，这些遍历全压在布局路径上；
+   更严重的是画面层一旦被补到屏高（852），就不再满足「比 cell 矮」的判据，**第二次布局起就找不到它**，
+   后面宿主把高度/裁剪改回去也得不到纠正。
+
+### 修复
+
+| 位置 | 改法 |
+| --- | --- |
+| `AWEConcernCellLastView -layoutSubviews` | 不再改子视图 frame，改为对**自身 transform** 记账：全屏恒为 `-底栏高`、关闭恒为 identity。重复布局幂等，关开关自动回位 |
+| `DYYYTabBarDecideHideBackgrounds()`（新增） | 选中态判断不出来时**沿用上次的结论**（关联对象缓存），不再掉回 NO |
+| `DYYYIsTabBarBackgroundSubview()`（新增） | 把 `AWENormalModeTabBarBlurView` / `AWENormalModeTabBarGradientView` 一并纳入底栏背景集合 |
+| `DYYYFillFeedSurfaceInCell()` | 每个 cell 用弱引用**记住认到的画面层**，后续布局直接复用；命中缓存后再校验 `window` 与父子关系 |
+| 裁剪恢复 | 原先只恢复 cell，`contentView` 与表格的 `clipsToBounds` 一旦关掉就再没恢复；现在三者都按记录的原值恢复 |
+| `AWENormalModeTabBarController` | 补齐 `setShouldTabBarBackgroundColorFill:` / `shouldTabBarBackgroundColorFill`（41.7 有直接读写属性的路径，绕过了原拦截） |
+| `AWETabBarSkinContainerView` | 补 `didMoveToWindow`：换肤重建出的新皮肤容器挂到窗口时补一次隐藏 |
+
+### RootHide / ElleKit 1.2-3 适配核对
+
+- **hook 引擎**：工程用 Logos `internal` 生成器，运行时只走 `class_copyMethodList` + `method_setImplementation`，
+  产物 `llvm-nm -u` 里没有任何 `MSHookMessageEx` / Orion / CydiaSubstrate 符号 → 不依赖 Substrate，ElleKit 可直接加载。
+  已把 `#import <substrate.h>` 从 `DYYY.xm` 移除（此前只是空头文件依赖）。
+- **依赖声明**：`control` 与 `tools/build_deb.sh` 的 `Depends` 由 `mobilesubstrate` 改为 `mobilesubstrate | ellekit`
+  （ElleKit 的 packaging/control 里 `Provides: mobilesubstrate (= 99)`，两种写法都能解析，显式写 `| ellekit` 更直白）。
+- **注入过滤**：`DYYY.plist` 仅按 Bundles 过滤 `com.ss.iphone.ugc.Aweme` / `com.ss.iphone.ugc.aweme.lite`，
+  无 Executables、无路径硬编码，RootHide 下不需要 `@JBROOT@` 替换。
+- **路径**：全源码 `grep /var/jb|/var/tmp|/tmp/|/Library/|/usr/lib` 零命中；文件读写全部走
+  `NSDocumentDirectory` / `NSTemporaryDirectory()`（沙盒内），RootHide 隐根路径下天然可用。
+- **产物**：`iphoneos-arm64e`（arm64 + arm64e 合并）、`ldid -S` 已签名、包内布局
+  `Library/MobileSubstrate/DynamicLibraries/{DYYY.dylib,DYYY.plist}`。
+
+### 全量源码盘点（26 个 .xm/.m，28,295 行 + 26 个头文件 3,131 行）
+
+- `%hook` 目标共 277 个，其中 **40 个不在 41.7.0 的 AwemeCore 类表里**。逐个核对后：
+  - **11 个是 UIKit/系统类**（`UIView`、`UILabel`、`UIButton`、`UIViewController`、`UIWindow`、`UICollectionView`、
+    `UIImageView`、`UITextField`、`UITextView`、`UIMenu`、`MTKView`）——本来就不在 AwemeCore 里，正常。
+  - **11 个是本仓库的别名 hook**（`DYYYLPxxx` × 7、`DYYYCommentInteractionBaseLabel`、`DYYYCommentBaseFooterView`），
+    通过 `%init(Group, 别名 = 运行时解析到的类)` 绑定，不是死 hook。
+  - **真正缺失的是 14 个**（41.7.0 已删除/改名），与 `docs/41.7.0-diff.json` 一致：
+    `AFDSkylightCellBubble`、`AWEAwesomeSplashFeedCellOldAccessoryView`、`AWECommentPanelHeaderSwiftImpl_CommentHeaderGeneralView`、
+    `AWECommentPanelHeaderSwiftImpl_CommentHeaderGoodsView`、`AWECommentPanelHeaderSwiftImpl_CommentHeaderTemplateAnchorView`、
+    `AWECommentPanelListSwiftImpl_CommentBottomTipsContainerViewController`、`AWECommentSwiftBizUI_CommentInteractionBaseLabel`、
+    `AWEFeedPauseRelatedWordComponent`、`AWEIncentiveSwiftImplDOUYINLite_IncentivePendantContainerView`、`AWELuckyCatBannerView`、
+    `AWEPOILivePurchaseAtmosphereView`、`AWEPlayInteractionDescriptionScrollView`、`AWEPlayInteractionElementMaskView`、
+    `AWEPlayInteractionStrongifyShareContentView`。
+    其中 `AWEFeedPauseRelatedWordComponent` / `AWELuckyCatBannerView` / `AWEAwesomeSplashFeedCellOldAccessoryView` /
+    `AWEPlayInteractionElementMaskView` 已由 `DYYYInstallAdaptiveHiders()` 的候选表在运行时改绑；
+    `BDMultiContentContainer_ImageContentView`、`CommentInputContainerView`、`IESLiveDynamicRankListEntranceView` 在 41.7.0 里
+    是 Swift 点号类名（`BDMultiContentContainer.ImageContentView` 等），运行时按点号名可取到。
+- `%new` 34 个、`%ctor` 6 个、设置键 308 个；`TODO/FIXME` 仅 1 处（`#pragma mark - 详情页几何诊断（3.0.2-7 临时）`，诊断探针，默认关闭）。
+- 源码里没有写死的越狱路径、没有 Substrate C API、没有 fishhook/dlopen 符号注入。
+
+### 构建
+
+`REV=15 THEOS=~/theos bash tools/build_deb.sh` → `packages/DYYY_3.0.2-15_arm64e.deb`（580,484 B，版本号按约定不递增）。

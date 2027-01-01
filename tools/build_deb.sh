@@ -33,7 +33,7 @@ Description: ${DESCRIPTION:-加固版：启动自检 hook 目标缺失情况并�
  仅供学习交流，请在 24 小时内自觉删除。
 Homepage: https://github.com/Good4790/DYYY
 Section: Tweaks
-Depends: firmware (>= 5.0), mobilesubstrate
+Depends: firmware (>= 5.0), mobilesubstrate | ellekit
 Priority: optional
 Maintainer: huami
 Author: huami

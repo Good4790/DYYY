@@ -11,7 +11,8 @@
 #import <math.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
-#import <substrate.h>
+// 注：本工程用 Logos 的 internal 生成器（class_copyMethodList + method_setImplementation，纯 ObjC runtime），
+// 不链任何 Substrate/MSHook 符号 —— 在 Dopamine_Roothide + ElleKit 1.2-3 上由 ElleKit 直接加载即可，无需 substrate.h。
 #import <syslog.h>
 
 #import "AwemeHeaders.h"
@@ -6612,6 +6613,66 @@ static NSHashTable *processedParentViews = nil;
 %end
 
 // 底栏高度
+// ---- 底栏透明：判定「底栏背景该不该隐藏」与「哪些子视图算底栏背景」 ----
+// 原判定只认 button.status == 2：快速滑动/切 tab 的瞬间宿主可能重建或动画底栏按钮，
+// 这一瞬没有任何 button.status == 2 → shouldHideBackgrounds 掉成 NO，实心背景被放出来，
+// 下一次布局又藏回去 —— 肉眼就是底栏闪一下。改为「明确选中了某个 tab 才改判，判断不出来沿用上次」。
+static char kDYYYTabBarHideBgDecisionKey;
+
+static BOOL DYYYTabBarDecideHideBackgrounds(UIView *bar) {
+    BOOL hideBottomBg = DYYYGetBool(@"DYYYHideBottomBg");
+    BOOL enableFullScreen = DYYYGetBool(@"DYYYEnableFullScreen");
+    if (hideBottomBg) return YES;
+    if (!enableFullScreen) return NO;
+
+    Class generalButtonClass = %c(AWENormalModeTabBarGeneralButton);
+    BOOL hideFriendsButton = DYYYGetBool(@"DYYYHideFriendsButton");
+    BOOL decided = NO;
+    BOOL hide = NO;
+    if (generalButtonClass) {
+        for (UIView *subview in bar.subviews) {
+            if (![subview isKindOfClass:generalButtonClass]) continue;
+            AWENormalModeTabBarGeneralButton *button = (AWENormalModeTabBarGeneralButton *)subview;
+            if (button.status != 2) continue;
+            decided = YES;
+            if ([button.accessibilityLabel isEqualToString:@"首页"]) {
+                hide = YES;
+            } else if ([button.accessibilityLabel containsString:@"朋友"]) {
+                hide = !hideFriendsButton;
+            } else {
+                hide = NO;
+            }
+            break;
+        }
+    }
+    if (!decided) {
+        NSNumber *last = objc_getAssociatedObject(bar, &kDYYYTabBarHideBgDecisionKey);
+        return last ? last.boolValue : NO;
+    }
+    objc_setAssociatedObject(bar, &kDYYYTabBarHideBgDecisionKey, @(hide), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return hide;
+}
+
+// 41.7.0 的底栏背景不止 _UIBarBackground：还有独立的 Blur / Gradient 视图（41.7 才拆出来的）。
+// 原判据只认 _UIBarBackground 和「高度≈底栏高的 UIView」，漏了这两个 —— 宿主一刷就是一条
+// 半透明到黑的渐变糊在视频上（底栏位置偶尔闪一下就是它）。一并纳入「算底栏背景」的集合。
+static BOOL DYYYIsTabBarBackgroundSubview(UIView *subview, Class barBackgroundClass) {
+    CGFloat subviewHeight = subview.frame.size.height;
+    if (subviewHeight > 0 && subviewHeight < 1 && subview.frame.size.width > 300) return NO; // 细分割线另有处理
+    if (barBackgroundClass && [subview isKindOfClass:barBackgroundClass]) return YES;
+    static Class sBlurClass = nil;
+    static Class sGradientClass = nil;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+      sBlurClass = NSClassFromString(@"AWENormalModeTabBarBlurView");
+      sGradientClass = NSClassFromString(@"AWENormalModeTabBarGradientView");
+    });
+    if (sBlurClass && [subview isKindOfClass:sBlurClass]) return YES;
+    if (sGradientClass && [subview isKindOfClass:sGradientClass]) return YES;
+    if ([subview isMemberOfClass:[UIView class]] && originalTabBarHeight > 0 && fabs(subviewHeight - gCurrentTabBarHeight) < 0.1) return YES;
+    return NO;
+}
+
 %hook AWENormalModeTabBar
 
 static Class barBackgroundClass = nil;
@@ -6753,25 +6814,8 @@ static Class tabBarButtonClass = nil;
             self.skinContainerView.hidden = YES;
         }
 
-        BOOL isHomeSelected = NO;
-        BOOL isFriendsSelected = NO;
-
-        if (enableFullScreen && !hideBottomBg) {
-            for (UIView *subview in self.subviews) {
-                if ([subview isKindOfClass:generalButtonClass]) {
-                    AWENormalModeTabBarGeneralButton *button = (AWENormalModeTabBarGeneralButton *)subview;
-                    if (button.status == 2) {
-                        if ([button.accessibilityLabel isEqualToString:@"首页"])
-                            isHomeSelected = YES;
-                        else if ([button.accessibilityLabel containsString:@"朋友"])
-                            isFriendsSelected = YES;
-                    }
-                }
-            }
-        }
-
-        BOOL hideFriendsButton = DYYYGetBool(@"DYYYHideFriendsButton");
-        BOOL shouldHideBackgrounds = hideBottomBg || (enableFullScreen && (isHomeSelected || (isFriendsSelected && !hideFriendsButton)));
+        // 明确选中首页（或未隐藏的朋友页）才隐藏；选中态瞬时丢失时沿用上次判断，避免底色一闪一闪
+        BOOL shouldHideBackgrounds = DYYYTabBarDecideHideBackgrounds(self);
 
         // 单次遍历处理所有背景和分割线
         for (UIView *subview in self.subviews) {
@@ -6779,8 +6823,8 @@ static Class tabBarButtonClass = nil;
             if ([subview isKindOfClass:generalButtonClass] || [subview isKindOfClass:plusButtonClass]) {
                 continue;
             }
-            // 隐藏底栏背景
-            if ([subview isKindOfClass:barBackgroundClass] || ([subview isMemberOfClass:[UIView class]] && originalTabBarHeight > 0 && fabs(subview.frame.size.height - gCurrentTabBarHeight) < 0.1)) {
+            // 隐藏底栏背景（含 41.7 的 Blur / Gradient 视图）
+            if (DYYYIsTabBarBackgroundSubview(subview, barBackgroundClass)) {
                 subview.hidden = shouldHideBackgrounds;
             }
             // 隐藏细分割线
@@ -6807,10 +6851,6 @@ static Class tabBarButtonClass = nil;
     BOOL disableHomeRefresh = DYYYGetBool(@"DYYYDisableHomeRefresh");
     BOOL enableFullScreen = DYYYGetBool(@"DYYYEnableFullScreen");
     BOOL hideBottomBg = DYYYGetBool(@"DYYYHideBottomBg");
-    BOOL hideFriendsButton = DYYYGetBool(@"DYYYHideFriendsButton");
-
-    BOOL isHomeSelected = NO;
-    BOOL isFriendsSelected = NO;
 
     for (UIView *subview in self.subviews) {
         if ([subview isKindOfClass:generalButtonClass]) {
@@ -6820,15 +6860,6 @@ static Class tabBarButtonClass = nil;
             if (disableHomeRefresh && [button.accessibilityLabel isEqualToString:@"首页"]) {
                 button.userInteractionEnabled = (button.status != 2);
             }
-
-            // 检查当前选中的页
-            if (enableFullScreen && button.status == 2) {
-                if ([button.accessibilityLabel isEqualToString:@"首页"]) {
-                    isHomeSelected = YES;
-                } else if ([button.accessibilityLabel containsString:@"朋友"]) {
-                    isFriendsSelected = YES;
-                }
-            }
         }
     }
 
@@ -6837,12 +6868,7 @@ static Class tabBarButtonClass = nil;
             self.skinContainerView.hidden = YES;
         }
 
-        BOOL shouldHideBackgrounds = NO;
-        if (hideBottomBg) {
-            shouldHideBackgrounds = YES;
-        } else if (enableFullScreen) {
-            shouldHideBackgrounds = isHomeSelected || (isFriendsSelected && !hideFriendsButton);
-        }
+        BOOL shouldHideBackgrounds = DYYYTabBarDecideHideBackgrounds(self);
 
         // 处理所有背景和分割线
         for (UIView *subview in self.subviews) {
@@ -6851,8 +6877,8 @@ static Class tabBarButtonClass = nil;
             if ([subview isKindOfClass:generalButtonClass] || [subview isKindOfClass:plusButtonClass]) {
                 continue;
             }
-            // 隐藏底栏背景
-            if ([subview isKindOfClass:barBackgroundClass] || ([subview isMemberOfClass:[UIView class]] && originalTabBarHeight > 0 && fabs(subviewHeight - gCurrentTabBarHeight) < 0.1)) {
+            // 隐藏底栏背景（含 41.7 的 Blur / Gradient 视图）
+            if (DYYYIsTabBarBackgroundSubview(subview, barBackgroundClass)) {
                 subview.hidden = shouldHideBackgrounds;
             }
             // 隐藏细分割线
@@ -7142,16 +7168,20 @@ static Class tabBarButtonClass = nil;
 }
 %end
 
+// 底部内容（标题/作者/按钮所在容器）在全屏时整体上移一个底栏，让出底栏区域。
+// 上游把「子视图 frame.origin.y -= 底栏高」直接写在 layoutSubviews 里：每来一次布局就再减一次，
+// 快速滑动复用 cell 时布局会反复触发 → 内容一路往上漂（肉眼就是底栏附近闪一下/跳一下），
+// 而且关掉开关也没人把偏移加回去。这里改成对视图自身做 transform 记账：全屏时恒为 -底栏高，
+// 重复布局幂等，关闭开关自动回 identity，不碰任何子视图 frame。
 %hook AWEConcernCellLastView
 - (void)layoutSubviews {
     %orig;
 
-    if (DYYYGetBool(@"DYYYEnableFullScreen") && gCurrentTabBarHeight > 0) {
-        for (UIView *subview in self.subviews) {
-            CGRect frame = subview.frame;
-            frame.origin.y -= gCurrentTabBarHeight;
-            subview.frame = frame;
-        }
+    CGFloat tabH = gCurrentTabBarHeight;
+    BOOL on = DYYYGetBool(@"DYYYEnableFullScreen") && tabH > 0;
+    CGAffineTransform target = on ? CGAffineTransformMakeTranslation(0, -tabH) : CGAffineTransformIdentity;
+    if (!CGAffineTransformEqualToTransform(self.transform, target)) {
+        self.transform = target;
     }
 }
 %end
@@ -8239,14 +8269,28 @@ __attribute__((constructor)) static void DYYYInstallHomeFeedFullScreenObserver(v
                                                   }];
 }
 
-// ---- 首页全屏：只把 cell 里的画面层向下补满，不碰表格与 cell 的任何几何 ----
+// ---- 首页全屏：只把 cell 里的画面层（视频容器）向下补满，不碰表格与 cell 的任何几何 ----
 // 判据用几何、不认类名（同版本里画面层类名换过好几轮）：
 //   满宽（≈cell 宽）+ 顶部在 0 + 高度比 cell 矮（差额 ≈ 一条底栏）。
-// 全屏时把它补到屏高，并把 cell / 表格的裁剪关掉，让多出来的那一截能盖到底栏区域；
-// 关闭时按记录的原生高度收回，不动任何布局。
+// 全屏时把它补到屏高，并把 cell / cell 的 contentView / 表格的裁剪关掉，让多出来的那一截能盖到底栏区域；
+// 关闭时按记录的原生高度收回、裁剪按记录的原值恢复，不动任何布局。
+//
+// 每个 cell 用弱引用记住自己认到的画面层（kDYYYCellSurfaceOwnerKey），后续布局直接复用：
+//   1) 不用每次 layoutSubviews 都递归 4 层 + convertRect 找一遍 —— 快速滑动时一帧里好几个 cell 在布局，
+//      整棵子树的遍历白白压在每条布局路径上（滑快了偶尔掉帧、底栏跟着闪一下）；
+//   2) 画面层一旦补到 852，就不满足「比 cell 矮」的判据了 —— 原实现第二次布局就找不到它、直接 return，
+//      后面宿主哪怕把裁剪/高度改回去也得不到纠正；走缓存没这个漏洞。
 static char kDYYYSurfaceNativeHeightKey;
 static char kDYYYCellClipBeforeKey;
+static char kDYYYContentViewClipBeforeKey;
 static char kDYYYTableClipBeforeKey;
+static char kDYYYCellSurfaceOwnerKey;
+
+@interface DYYYFeedSurfaceRef : NSObject
+@property (nonatomic, weak) UIView *surface;
+@end
+@implementation DYYYFeedSurfaceRef
+@end
 
 static UIView *DYYYFindFeedVideoSurfaceInternal(UIView *root, UIView *container, CGFloat cellW, CGFloat cellH, int depth, CGFloat *bestHOut) {
     if (!container || depth > 4) return nil;
@@ -8311,8 +8355,23 @@ static void DYYYFillFeedSurfaceInCell(UIView *cellView) {
     if (fabs(table.frame.origin.y) > 1.0) return;
     if (fabs(table.bounds.size.width - [UIScreen mainScreen].bounds.size.width) > 2.0) return;
 
-    UIView *surface = DYYYFindFeedVideoSurface(cellView);
-    if (!surface) return;
+    DYYYFeedSurfaceRef *ref = objc_getAssociatedObject(cellView, &kDYYYCellSurfaceOwnerKey);
+    UIView *surface = ref.surface;
+    if (surface && (surface.window == nil || ![surface isDescendantOfView:cellView])) {
+        surface = nil;
+        ref.surface = nil;
+    }
+    if (!surface) {
+        surface = DYYYFindFeedVideoSurface(cellView);
+        if (!surface) return;
+        if (!ref) {
+            ref = [DYYYFeedSurfaceRef new];
+            objc_setAssociatedObject(cellView, &kDYYYCellSurfaceOwnerKey, ref, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        ref.surface = surface;
+    }
+
+    UIView *contentView = cellView.subviews.count ? cellView.subviews.firstObject : nil;
 
     BOOL on = DYYYGetBool(@"DYYYEnableFullScreen");
     CGFloat h = surface.frame.size.height;
@@ -8325,13 +8384,20 @@ static void DYYYFillFeedSurfaceInCell(UIView *cellView) {
                 objc_setAssociatedObject(surface, &kDYYYSurfaceNativeHeightKey, @(h), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
             DYYYApplyClip(cellView, &kDYYYCellClipBeforeKey, YES);
-        } else if (nativeNum && fabs(h - nativeNum.doubleValue) > 0.5) {
-            CGRect f = surface.frame;
-            f.size.height = nativeNum.doubleValue;
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            surface.frame = f;
-            [CATransaction commit];
+            DYYYApplyClip(contentView, &kDYYYContentViewClipBeforeKey, YES);
+            DYYYApplyClip(table, &kDYYYTableClipBeforeKey, YES);
+        } else {
+            if (nativeNum && fabs(h - nativeNum.doubleValue) > 0.5) {
+                CGRect f = surface.frame;
+                f.size.height = nativeNum.doubleValue;
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                surface.frame = f;
+                [CATransaction commit];
+            }
+            DYYYApplyClip(cellView, &kDYYYCellClipBeforeKey, YES);
+            DYYYApplyClip(contentView, &kDYYYContentViewClipBeforeKey, YES);
+            DYYYApplyClip(table, &kDYYYTableClipBeforeKey, YES);
         }
         return;
     }
@@ -8350,16 +8416,8 @@ static void DYYYFillFeedSurfaceInCell(UIView *cellView) {
 
     // 让多出来的 83pt 不被上层剪掉：cell、cell 的 contentView、以及所在表格都关裁剪
     DYYYApplyClip(cellView, &kDYYYCellClipBeforeKey, NO);
-    UIView *contentView = cellView.subviews.count ? cellView.subviews.firstObject : nil;
-    if (contentView) contentView.clipsToBounds = NO;
-    UIView *cursor = cellView.superview;
-    for (int i = 0; i < 6 && cursor; i++) {
-        if ([cursor isKindOfClass:%c(AWEFeedTableView)]) {
-            DYYYApplyClip(cursor, &kDYYYTableClipBeforeKey, NO);
-            break;
-        }
-        cursor = cursor.superview;
-    }
+    DYYYApplyClip(contentView, &kDYYYContentViewClipBeforeKey, NO);
+    DYYYApplyClip(table, &kDYYYTableClipBeforeKey, NO);
 }
 
 
@@ -8370,6 +8428,16 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 
 %hook AWENormalModeTabBarController
 - (BOOL)selectedItemTypeShouldShouldTabBarBackgroundColorFill {
+    if (DYYYTabBarBackgroundShouldHide()) return NO;
+    return %orig;
+}
+// 41.7.0 除了 setTabBarBackgroundColorFill:animated: 还有直接读写 _shouldTabBarBackgroundColorFill 的路径
+// （属性 setter/getter 绕过了上面的拦截），补齐成同一口径：要隐藏时一律按 NO 返回/存 NO。
+- (void)setShouldTabBarBackgroundColorFill:(BOOL)fill {
+    if (fill && DYYYTabBarBackgroundShouldHide()) { %orig(NO); return; }
+    %orig;
+}
+- (BOOL)shouldTabBarBackgroundColorFill {
     if (DYYYTabBarBackgroundShouldHide()) return NO;
     return %orig;
 }
@@ -8387,6 +8455,13 @@ static BOOL DYYYTabBarBackgroundShouldHide(void) {
 - (void)setHidden:(BOOL)hidden {
     if (!hidden && DYYYTabBarBackgroundShouldHide()) { %orig(YES); return; }
     %orig;
+}
+// 宿主换肤/重建底栏时会换上新的皮肤容器，默认 hidden=NO 直接可见 —— 挂到窗口上时补一次隐藏
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window && !self.hidden && DYYYTabBarBackgroundShouldHide()) {
+        self.hidden = YES;
+    }
 }
 %end
 
