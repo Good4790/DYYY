@@ -1,6 +1,33 @@
 #import "DYYYCompatReportViewController.h"
 #import "DYYYCompat.h"
 #import "DYYYViewHider.h"
+#import "DYYYUtils.h"
+
+// 配色与抖音 App 主题保持一致：取色来源是 AWEUIThemeManager（见 [DYYYUtils isDarkMode]），
+// 数值沿用本插件「关于」「筛选」面板已在真机验证过的抖音配色，不使用 iOS 系统动态色。
+static UIColor *DYYYReportBgColor(void) {
+    return [DYYYUtils isDarkMode] ? [UIColor colorWithRed:22 / 255.0 green:24 / 255.0 blue:35 / 255.0 alpha:1.0]
+                                  : [UIColor colorWithRed:242 / 255.0 green:242 / 255.0 blue:244 / 255.0 alpha:1.0];
+}
+static UIColor *DYYYReportCardColor(void) {
+    return [DYYYUtils isDarkMode] ? [UIColor colorWithRed:31 / 255.0 green:32 / 255.0 blue:34 / 255.0 alpha:1.0]
+                                  : [UIColor whiteColor];
+}
+static UIColor *DYYYReportPrimaryTextColor(void) {
+    return [DYYYUtils isDarkMode] ? [UIColor colorWithRed:242 / 255.0 green:242 / 255.0 blue:244 / 255.0 alpha:1.0]
+                                  : [UIColor colorWithRed:22 / 255.0 green:24 / 255.0 blue:35 / 255.0 alpha:1.0];
+}
+static UIColor *DYYYReportSecondaryTextColor(void) {
+    return [DYYYUtils isDarkMode] ? [UIColor colorWithRed:242 / 255.0 green:242 / 255.0 blue:244 / 255.0 alpha:0.55]
+                                  : [UIColor colorWithRed:22 / 255.0 green:24 / 255.0 blue:35 / 255.0 alpha:0.55];
+}
+static UIColor *DYYYReportHighlightColor(void) {
+    return [DYYYUtils isDarkMode] ? [UIColor colorWithRed:42 / 255.0 green:42 / 255.0 blue:46 / 255.0 alpha:1.0]
+                                  : [UIColor colorWithRed:242 / 255.0 green:242 / 255.0 blue:244 / 255.0 alpha:1.0];
+}
+static UIColor *DYYYReportAccentColor(void) {
+    return [UIColor colorWithRed:254 / 255.0 green:44 / 255.0 blue:85 / 255.0 alpha:1.0];
+}
 
 @interface DYYYCompatReportViewController () <UITableViewDataSource, UITableViewDelegate>
 @property(nonatomic, strong) UITableView *tableView;
@@ -20,6 +47,7 @@
     DYYYCompatReportViewController *report = [[DYYYCompatReportViewController alloc] init];
     UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:report];
     nav.modalPresentationStyle = UIModalPresentationFullScreen;
+    [DYYYCompatReportViewController styleNavigationBar:nav.navigationBar];
     [viewController presentViewController:nav animated:YES completion:nil];
 }
 
@@ -27,7 +55,7 @@
     [super viewDidLoad];
 
     self.title = @"兼容性自检";
-    self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
+    self.view.backgroundColor = DYYYReportBgColor();
 
     self.navigationItem.leftBarButtonItem =
         [[UIBarButtonItem alloc] initWithTitle:@"关闭"
@@ -45,10 +73,11 @@
                                         action:@selector(rescanTapped)]
     ];
 
-    self.summaryLabel = [[UILabel alloc] initWithFrame:CGRectMake(16, 0, self.view.bounds.size.width - 32, 0)];
+    self.summaryLabel = [[UILabel alloc] init];
+    self.summaryLabel.translatesAutoresizingMaskIntoConstraints = NO;
     self.summaryLabel.numberOfLines = 0;
     self.summaryLabel.font = [UIFont systemFontOfSize:13];
-    self.summaryLabel.textColor = [UIColor secondaryLabelColor];
+    self.summaryLabel.textColor = DYYYReportSecondaryTextColor();
 
     self.tableView = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStyleInsetGrouped];
     self.tableView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -56,7 +85,21 @@
     self.tableView.delegate = self;
     self.tableView.rowHeight = UITableViewAutomaticDimension;
     self.tableView.estimatedRowHeight = 44;
+    self.tableView.backgroundColor = [UIColor clearColor];
+    self.tableView.separatorColor = DYYYReportSecondaryTextColor();
     [self.view addSubview:self.tableView];
+
+    UIView *summaryHeader = [[UIView alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.view.bounds), 0)];
+    summaryHeader.backgroundColor = [UIColor clearColor];
+    [summaryHeader addSubview:self.summaryLabel];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.summaryLabel.topAnchor constraintEqualToAnchor:summaryHeader.topAnchor constant:12],
+        [self.summaryLabel.leadingAnchor constraintEqualToAnchor:summaryHeader.leadingAnchor constant:16],
+        [self.summaryLabel.trailingAnchor constraintEqualToAnchor:summaryHeader.trailingAnchor constant:-16],
+        [self.summaryLabel.bottomAnchor constraintEqualToAnchor:summaryHeader.bottomAnchor constant:-12]
+    ]];
+    self.tableView.tableHeaderView = summaryHeader;
+    [self applyTheme];
 
     [NSLayoutConstraint activateConstraints:@[
         [self.tableView.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
@@ -70,6 +113,46 @@
                                                  name:DYYYCompatScanFinishedNotification
                                                object:nil];
     [self reloadResults];
+}
+
+#pragma mark - 主题
+
++ (void)styleNavigationBar:(UINavigationBar *)bar {
+    BOOL dark = [DYYYUtils isDarkMode];
+    UIColor *barColor = dark ? [UIColor colorWithRed:22 / 255.0 green:24 / 255.0 blue:35 / 255.0 alpha:1.0] : [UIColor whiteColor];
+    UIColor *titleColor = dark ? [UIColor colorWithRed:242 / 255.0 green:242 / 255.0 blue:244 / 255.0 alpha:1.0]
+                               : [UIColor colorWithRed:22 / 255.0 green:24 / 255.0 blue:35 / 255.0 alpha:1.0];
+    [bar setTranslucent:NO];
+    bar.barStyle = dark ? UIBarStyleBlack : UIBarStyleDefault;
+    bar.barTintColor = barColor;
+    bar.tintColor = DYYYReportAccentColor();
+    bar.titleTextAttributes = @{NSForegroundColorAttributeName : titleColor};
+    if (@available(iOS 15.0, *)) {
+        UINavigationBarAppearance *appearance = [[UINavigationBarAppearance alloc] init];
+        [appearance configureWithOpaqueBackground];
+        appearance.backgroundColor = barColor;
+        appearance.titleTextAttributes = @{NSForegroundColorAttributeName : titleColor};
+        appearance.shadowColor = [UIColor clearColor];
+        bar.standardAppearance = appearance;
+        bar.scrollEdgeAppearance = appearance;
+    }
+}
+
+- (void)applyTheme {
+    BOOL dark = [DYYYUtils isDarkMode];
+    self.view.backgroundColor = DYYYReportBgColor();
+    self.tableView.backgroundColor = [UIColor clearColor];
+    self.tableView.separatorColor = DYYYReportSecondaryTextColor();
+    self.summaryLabel.textColor = DYYYReportSecondaryTextColor();
+    [DYYYCompatReportViewController styleNavigationBar:self.navigationController.navigationBar];
+    self.tableView.indicatorStyle = dark ? UIScrollViewIndicatorStyleWhite : UIScrollViewIndicatorStyleBlack;
+    [self.tableView reloadData];
+}
+
+- (void)viewWillAppear:(BOOL)animated {
+    [super viewWillAppear:animated];
+    // 抖音主题切换不经过 traitCollectionDidChange，回到本页时按当前主题重着色
+    [self applyTheme];
 }
 
 - (void)dealloc {
@@ -105,6 +188,25 @@
                                                @"缺失项对应的功能会静默失效；缺失 3 处以上的类建议优先适配。",
                                                scanTime, (long)total, (long)found, (unsigned long)missing];
     }
+    [self layoutSummaryHeader];
+}
+
+- (void)layoutSummaryHeader {
+    UIView *header = self.tableView.tableHeaderView;
+    if (!header) {
+        return;
+    }
+    CGFloat width = CGRectGetWidth(self.tableView.bounds);
+    if (width <= 0) {
+        return;
+    }
+    CGSize fit = [header systemLayoutSizeFittingSize:CGSizeMake(width, 0)
+                         withHorizontalFittingPriority:UILayoutPriorityRequired
+                               verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
+    if (fabs(header.frame.size.height - fit.height) > 0.5) {
+        header.frame = CGRectMake(0, 0, width, fit.height);
+        self.tableView.tableHeaderView = header;
+    }
 }
 
 #pragma mark - 操作
@@ -133,6 +235,34 @@
 }
 
 #pragma mark - UITableView
+
+- (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
+    return section == 0 ? 48 : UITableViewAutomaticDimension;
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForFooterInSection:(NSInteger)section {
+    return UITableViewAutomaticDimension;
+}
+
+- (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
+    NSString *title = [self tableView:tableView titleForHeaderInSection:section];
+    UILabel *label = [[UILabel alloc] init];
+    label.text = title;
+    label.numberOfLines = 0;
+    label.font = [UIFont systemFontOfSize:13 weight:UIFontWeightMedium];
+    label.textColor = DYYYReportSecondaryTextColor();
+    return label;
+}
+
+- (UIView *)tableView:(UITableView *)tableView viewForFooterInSection:(NSInteger)section {
+    NSString *title = [self tableView:tableView titleForFooterInSection:section];
+    UILabel *label = [[UILabel alloc] init];
+    label.text = title;
+    label.numberOfLines = 0;
+    label.font = [UIFont systemFontOfSize:12];
+    label.textColor = DYYYReportSecondaryTextColor();
+    return label;
+}
 
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
     return 4;
@@ -184,8 +314,14 @@
         cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:cellID];
         cell.textLabel.adjustsFontSizeToFitWidth = YES;
         cell.textLabel.minimumScaleFactor = 0.7;
-        cell.detailTextLabel.textColor = [UIColor secondaryLabelColor];
     }
+
+    cell.backgroundColor = DYYYReportCardColor();
+    cell.textLabel.textColor = DYYYReportPrimaryTextColor();
+    cell.detailTextLabel.textColor = DYYYReportSecondaryTextColor();
+    UIView *highlight = [[UIView alloc] init];
+    highlight.backgroundColor = DYYYReportHighlightColor();
+    cell.selectedBackgroundView = highlight;
 
     if (indexPath.section == 3) {
         if (self.hiders.count == 0) {
@@ -198,10 +334,9 @@
         NSString *bound = item[@"class"];
         cell.textLabel.text = item[@"tag"];
         if ([bound isEqualToString:@"-"]) {
-            cell.textLabel.textColor = [UIColor secondaryLabelColor];
+            cell.textLabel.textColor = DYYYReportSecondaryTextColor();
             cell.detailTextLabel.text = @"当前版本无可挂载替代";
         } else {
-            cell.textLabel.textColor = [UIColor labelColor];
             cell.detailTextLabel.text = [NSString stringWithFormat:@"→ %@", bound];
         }
         cell.selectionStyle = UITableViewCellSelectionStyleDefault;

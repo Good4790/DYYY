@@ -661,3 +661,17 @@ Logos 的 `%hook` 在类不存在时**不报错、不崩溃、直接静默失效
 ### 构建
 
 `REV=15 THEOS=~/theos bash tools/build_deb.sh` → `packages/DYYY_3.0.2-15_arm64e.deb`（580,484 B，版本号按约定不递增）。
+
+## 3.0.2-15 续：自检报告页跟随抖音主题（2027-01-02）
+
+**问题**：`DYYYCompatReportViewController` 全部用 iOS 系统动态色（`systemGroupedBackgroundColor` / `labelColor` / `secondaryLabelColor`）。抖音用自家 `AWEUIThemeManager` 管主题，不走系统 trait，所以抖音切到深色时该页仍是系统浅色的白底黑字，与 App 其它页面割裂。
+
+**改法**：
+- 取色来源统一到项目既有的 `[DYYYUtils isDarkMode]`（内部读 `AWEUIThemeManager` 的 `isLightTheme`），与「关于」「筛选」面板同一套抖音配色：深色底 `#161823` / 卡片 `#1F2022` / 主文 `#F2F2F4`；浅色底 `#F2F2F4` / 卡片白 / 主文 `#161823`；次文为主文 55% 透明度；强调色抖音粉 `#FE2C55`。
+- 导航栏用 `UINavigationBarAppearance` 不透明底 + 主题标题色 + 清除阴影线，`barStyle` 随主题切换。
+- 分组标题/脚注改为自定义 `UILabel` 并返回 `UITableViewAutomaticDimension`（系统默认高度会截断长脚注）。
+- cell 每次出列重设三色（section 3 会把主文降为次文色，复用时不能沿用）。
+- 抖音切主题不触发 `traitCollectionDidChange`，所以在 `viewWillAppear` 按当前主题重着色。
+
+**顺手清掉的冗余**：`summaryLabel` 原先只被赋值、从未加入视图层级（不可见的死代码）。改为表格头视图，并把检测摘要真正显示出来，高度用 `systemLayoutSizeFitting` 自适应。
+
